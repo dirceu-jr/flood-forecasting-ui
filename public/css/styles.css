@@ -139,12 +139,6 @@
     line-height: 1.2;
   }
 
-  .subtitle {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    line-height: 1.2;
-  }
-
   .topbar-status {
     display: flex;
     align-items: center;
@@ -180,6 +174,32 @@
 
   .status-dot--warn {
     background: var(--risk-moderate);
+  }
+
+  .header-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    block-size: 34px;
+    box-sizing: border-box;
+    padding-inline: 0.7rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-elevated);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .header-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  .header-btn svg {
+    flex-shrink: 0;
+    color: var(--accent);
   }
 
   /* Theme toggle icon visibility */
@@ -817,6 +837,124 @@
     z-index: 25;
   }
 
+  /* About / Info Native Modal Dialog */
+  .info-dialog {
+    inline-size: min(560px, calc(100vw - 2rem));
+    max-block-size: min(85svh, 680px);
+    padding: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-panel);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-panel);
+    backdrop-filter: blur(18px);
+    overflow: hidden;
+  }
+
+  .info-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .info-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  .info-dialog::backdrop {
+    background: rgb(2 6 23 / 0.58);
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .info-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem;
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .info-dialog-header h1 {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .info-dialog-body {
+    padding: 1rem 1.1rem 1.15rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .info-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .info-section h2 {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .info-section code {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 0.08rem 0.3rem;
+    border-radius: 4px;
+    background: var(--surface-elevated);
+  }
+
+  .info-steps {
+    margin: 0;
+    padding-inline-start: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .github-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    align-self: flex-start;
+    padding: 0.48rem 0.8rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-elevated);
+    color: var(--text-primary);
+    font-weight: 600;
+    font-size: 0.82rem;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .github-link:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+    text-decoration: none;
+  }
+
+  .info-disclaimer {
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid light-dark(rgb(217 119 6 / 0.35), rgb(251 191 36 / 0.35));
+    background: light-dark(#fef3c7, rgb(245 158 11 / 0.14));
+    color: light-dark(#78350f, #fde68a);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
   /* Geographic Flood Zone canvas blend modes */
   .flood-zone-canvas--light {
     mix-blend-mode: multiply;
@@ -851,9 +989,6 @@
   }
 
   @media (max-width: 760px) {
-    .subtitle {
-      font-size: 0.68rem;
-    }
     .bottom-dock {
       grid-template-columns: 1fr;
       gap: 0.5rem;

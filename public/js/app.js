@@ -25,6 +25,8 @@ const state = {
 const els = {
   runDateText: document.getElementById("run-date-text"),
   runBadgeDot: document.querySelector("#run-badge .status-dot"),
+  infoOpen: document.getElementById("info-open"),
+  infoDialog: document.getElementById("info-dialog"),
   themeToggle: document.getElementById("theme-toggle"),
   toggleControls: document.getElementById("toggle-controls"),
   controlsBody: document.getElementById("controls-body"),
@@ -102,6 +104,35 @@ function setupThemeToggle(mapCtrl) {
   applyBasemap();
 }
 
+function setupInfoDialog() {
+  const { infoOpen, infoDialog } = els;
+  if (!infoOpen || !infoDialog) return;
+
+  infoOpen.addEventListener("click", () => {
+    if (!infoDialog.open) {
+      infoDialog.showModal();
+    }
+  });
+
+  // Light-dismiss fallback for browsers without native <dialog closedby="any"> (e.g., Safari)
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (e) => {
+      const r = infoDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    infoDialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = isOutside(e);
+    });
+    infoDialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && isOutside(e)) {
+        infoDialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
 async function bootstrap() {
   const drawerCtrl = new CellDrawerController({
     onClose: () => mapCtrl.highlightSelectedCell(null),
@@ -140,6 +171,7 @@ async function bootstrap() {
   mapCtrl.setBasemap(els.basemapSelect.value);
 
   setupThemeToggle(mapCtrl);
+  setupInfoDialog();
 
   const timelineCtrl = new TimelineController({
     onChange: ({ day, window: win }) => {
