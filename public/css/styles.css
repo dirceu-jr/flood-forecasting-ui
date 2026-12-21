@@ -481,7 +481,7 @@
 
   /* Legend Panel */
   .legend-panel {
-    inset-block-end: 8.8rem;
+    inset-block-end: 6.6rem;
     inset-inline-start: 0.85rem;
     padding: 0.65rem 0.85rem;
     inline-size: 215px;
@@ -617,41 +617,6 @@
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
-  }
-
-  .sparkline-wrap {
-    block-size: 32px;
-    display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    padding-inline: 2.8rem;
-  }
-
-  .spark-bar {
-    flex: 1;
-    border: 0;
-    padding: 0;
-    border-radius: 3px 3px 0 0;
-    background: color-mix(in srgb, var(--accent) 40%, transparent);
-    min-block-size: 3px;
-    cursor: pointer;
-    transition: background-color 0.15s ease, transform 0.12s ease;
-  }
-
-  .spark-bar:hover {
-    background: var(--accent);
-  }
-
-  .spark-bar.is-selected {
-    background: var(--risk-high);
-  }
-
-  .spark-bar.has-severe {
-    background: color-mix(in srgb, var(--risk-severe) 65%, transparent);
-  }
-
-  .spark-bar.has-severe.is-selected {
-    background: var(--risk-severe);
   }
 
   .timeline-slider-row {
@@ -863,9 +828,6 @@
     }
     .legend-panel {
       display: none;
-    }
-    .sparkline-wrap {
-      padding-inline: 0.25rem;
     }
   }
 }
