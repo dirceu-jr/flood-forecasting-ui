@@ -1,0 +1,16 @@
+[project]
+name = "glofas-pipeline"
+version = "0.1.0"
+description = "Copernicus EWDS GloFAS v5.0 ingestion and sparse H3 flood-risk aggregation pipeline for South America"
+requires-python = ">=3.10"
+dependencies = [
+    "cdsapi>=0.7.7",
+    "xarray>=2024.7.0",
+    "h5netcdf>=1.3.0",
+    "netCDF4>=1.7.0",
+    "numpy>=1.26.0",
+    "h3>=4.1.0",
+    "python-dotenv>=1.0.1",
+    "requests>=2.32.0",
+    "boto3>=1.35.0",
+]

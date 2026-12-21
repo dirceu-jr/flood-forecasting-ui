@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flood-forecasting-south-america",
+  "main": "backend/app/worker.py",
+  "compatibility_date": "2026-12-21",
+  "compatibility_flags": [
+    "python_workers"
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "DATA_SOURCE": "r2",
+    "GLOFAS_VERSION": "5.0"
+  }
+  // Uncomment after creating the R2 bucket (`cf r2 bucket create glofas-south-america-forecasts`):
+  // "r2_buckets": [
+  //   {
+  //     "binding": "FORECAST_BUCKET",
+  //     "bucket_name": "glofas-south-america-forecasts"
+  //   }
+  // ]
+}

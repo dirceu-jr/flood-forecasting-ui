@@ -1,0 +1,39 @@
+name: Daily GloFAS v5.0 Ingestion (South America)
+
+on:
+  schedule:
+    # Run daily at 10:30 UTC (after the 00 UTC GloFAS v5.0 forecast is published on EWDS)
+    - cron: "30 10 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Lead-time days (1-15)"
+        required: false
+        default: "15"
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sync pipeline environment
+        run: uv sync --project pipeline
+
+      - name: Ingest live GloFAS v5.0 forecast for South America
+        env:
+          EWDS_API_URL: https://ewds.climate.copernicus.eu/api
+          EWDS_API_KEY: ${{ secrets.EWDS_API_KEY }}
+        run: uv run --project pipeline python pipeline/ingest_glofas.py --days "${{ github.event.inputs.days || '15' }}"
+
+      - name: Upload sparse H3 snapshots to Cloudflare R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: uv run --project pipeline python pipeline/upload_r2.py

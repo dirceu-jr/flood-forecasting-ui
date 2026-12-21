@@ -1,0 +1,40 @@
+# Environment & Secrets (NEVER commit API keys!)
+.env
+.env.*
+!.env.example
+.ewdsrc
+.cdsapirc
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+.vite/
+
+# Raw downloaded GloFAS NetCDF / GRIB files (large binaries)
+data/raw/
+data/thresholds/
+*.nc
+*.grib
+*.grib2
+*.idx
+*.zip
+
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,260 @@
+/**
+ * Main Vanilla JS coordinator for Flood Forecasting South America (GloFAS v5.0).
+ */
+
+import { getForecastMetadata, getForecastRisk, getWmsConfig } from "./api.js";
+import { CellDrawerController } from "./drawer.js";
+import { FloodMapController } from "./map.js";
+import { TimelineController, syncSliderProgress } from "./timeline.js";
+
+const state = {
+  metadata: null,
+  day: 1,
+  window: null,
+  returnPeriod: "composite",
+  resolution: 4,
+  minProb: 10,
+  showH3: true,
+  showHeat: false,
+  showWms: false,
+  wmsLayerId: "sumAL41EGE",
+};
+
+const els = {
+  runDateText: document.getElementById("run-date-text"),
+  runBadgeDot: document.querySelector("#run-badge .status-dot"),
+  activeCellsCount: document.getElementById("active-cells-count"),
+  themeToggle: document.getElementById("theme-toggle"),
+  toggleControls: document.getElementById("toggle-controls"),
+  controlsBody: document.getElementById("controls-body"),
+  layerH3: document.getElementById("layer-h3"),
+  layerHeat: document.getElementById("layer-heat"),
+  layerWms: document.getElementById("layer-wms"),
+  wmsLayerRow: document.getElementById("wms-layer-row"),
+  wmsLayerSelect: document.getElementById("wms-layer-select"),
+  minProbSlider: document.getElementById("min-prob-slider"),
+  minProbValue: document.getElementById("min-prob-value"),
+  h3ResSelect: document.getElementById("h3-res-select"),
+  basinSelect: document.getElementById("basin-select"),
+  statusToast: document.getElementById("status-toast"),
+};
+
+function isDarkSchemeActive() {
+  const metaContent = document.querySelector('meta[name="color-scheme"]')?.content;
+  if (metaContent === "dark") return true;
+  if (metaContent === "light") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function showToast(message, autoHideMs = 0) {
+  els.statusToast.textContent = message;
+  els.statusToast.hidden = false;
+  if (autoHideMs > 0) {
+    window.setTimeout(() => {
+      if (els.statusToast.textContent === message) {
+        els.statusToast.hidden = true;
+      }
+    }, autoHideMs);
+  }
+}
+
+function hideToast() {
+  els.statusToast.hidden = true;
+}
+
+function setupThemeToggle(mapCtrl) {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const sysDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  const applyBasemap = () => {
+    mapCtrl.setBasemapTheme(isDarkSchemeActive());
+  };
+
+  els.themeToggle.addEventListener("click", () => {
+    const currentlyDark = isDarkSchemeActive();
+    const target = currentlyDark ? "light" : "dark";
+    const systemScheme = sysDarkQuery.matches ? "dark" : "light";
+
+    // Two-state override model (Modern Web Guidance): revert to system if target matches OS
+    try {
+      if (target === systemScheme) {
+        localStorage.removeItem("color-scheme");
+        meta.content = "light dark";
+      } else {
+        localStorage.setItem("color-scheme", target);
+        meta.content = target;
+      }
+    } catch (_) {
+      meta.content = target;
+    }
+    applyBasemap();
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "color-scheme") {
+      meta.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+      applyBasemap();
+    }
+  });
+
+  sysDarkQuery.addEventListener("change", applyBasemap);
+  applyBasemap();
+}
+
+async function bootstrap() {
+  const drawerCtrl = new CellDrawerController({
+    onClose: () => mapCtrl.highlightSelectedCell(null),
+  });
+
+  const mapCtrl = new FloodMapController("map", {
+    onCellSelect: (cell) => {
+      drawerCtrl.open(cell, state.resolution, state.day);
+    },
+  });
+
+  setupThemeToggle(mapCtrl);
+
+  const timelineCtrl = new TimelineController({
+    onChange: ({ day, window: win }) => {
+      state.day = day;
+      state.window = win;
+      refreshRiskLayer();
+    },
+  });
+
+  async function refreshRiskLayer() {
+    try {
+      const data = await getForecastRisk({
+        day: state.day,
+        window: state.window,
+        returnPeriod: state.returnPeriod,
+        resolution: state.resolution,
+        minProb: state.minProb,
+      });
+      els.activeCellsCount.textContent = data.total_cells.toLocaleString();
+      mapCtrl.renderCells(data.cells, state.returnPeriod);
+      hideToast();
+    } catch (err) {
+      showToast(`Could not load forecast risk: ${err.message}`);
+    }
+  }
+
+  // Controls event listeners
+  els.toggleControls.addEventListener("click", () => {
+    const expanded = els.toggleControls.getAttribute("aria-expanded") === "true";
+    els.toggleControls.setAttribute("aria-expanded", String(!expanded));
+    els.controlsBody.hidden = expanded;
+    els.toggleControls.firstElementChild.textContent = expanded ? "+" : "−";
+  });
+
+  els.layerH3.addEventListener("change", () => {
+    state.showH3 = els.layerH3.checked;
+    mapCtrl.setLayerVisibility({ showH3: state.showH3 });
+  });
+
+  els.layerHeat.addEventListener("change", () => {
+    state.showHeat = els.layerHeat.checked;
+    mapCtrl.setLayerVisibility({ showHeat: state.showHeat });
+  });
+
+  els.layerWms.addEventListener("change", () => {
+    state.showWms = els.layerWms.checked;
+    els.wmsLayerRow.hidden = !state.showWms;
+    mapCtrl.setLayerVisibility({ showWms: state.showWms, wmsLayerId: state.wmsLayerId });
+  });
+
+  els.wmsLayerSelect.addEventListener("change", () => {
+    state.wmsLayerId = els.wmsLayerSelect.value;
+    mapCtrl.setLayerVisibility({ showWms: state.showWms, wmsLayerId: state.wmsLayerId });
+  });
+
+  for (const radio of document.querySelectorAll('input[name="return-period"]')) {
+    radio.addEventListener("change", () => {
+      if (radio.checked) {
+        state.returnPeriod = radio.value;
+        refreshRiskLayer();
+      }
+    });
+  }
+
+  syncSliderProgress(els.minProbSlider);
+  els.minProbSlider.addEventListener("input", () => {
+    state.minProb = Number(els.minProbSlider.value);
+    els.minProbValue.textContent = `${state.minProb}%`;
+    els.minProbSlider.setAttribute("aria-valuetext", `${state.minProb} percent`);
+    syncSliderProgress(els.minProbSlider);
+    refreshRiskLayer();
+  });
+
+  els.h3ResSelect.addEventListener("change", () => {
+    state.resolution = Number(els.h3ResSelect.value);
+    drawerCtrl.close();
+    refreshRiskLayer();
+  });
+
+  els.basinSelect.addEventListener("change", () => {
+    const basin = state.metadata?.basins?.find((b) => b.id === els.basinSelect.value);
+    if (basin) {
+      mapCtrl.flyToBasin(basin.lat, basin.lon, basin.zoom);
+    }
+  });
+
+  // Load WMS config & GloFAS v5.0 forecast metadata
+  showToast("Loading live GloFAS v5.0 forecast metadata…");
+
+  try {
+    const [metadata, wmsConfig] = await Promise.all([getForecastMetadata(), getWmsConfig()]);
+    state.metadata = metadata;
+
+    // Populate WMS selector
+    mapCtrl.setWmsConfig(wmsConfig);
+    els.wmsLayerSelect.innerHTML = "";
+    for (const layer of wmsConfig.layers) {
+      const opt = document.createElement("option");
+      opt.value = layer.id;
+      opt.textContent = layer.title;
+      if (layer.default) {
+        opt.selected = true;
+        state.wmsLayerId = layer.id;
+      }
+      els.wmsLayerSelect.appendChild(opt);
+    }
+
+    // Populate H3 resolutions available
+    els.h3ResSelect.innerHTML = "";
+    const resLabels = { 4: "Res 4 (~22 km)", 5: "Res 5 (~8.5 km)" };
+    for (const res of metadata.available_resolutions) {
+      const opt = document.createElement("option");
+      opt.value = String(res);
+      opt.textContent = resLabels[res] || `Res ${res}`;
+      if (res === metadata.default_resolution) {
+        opt.selected = true;
+        state.resolution = res;
+      }
+      els.h3ResSelect.appendChild(opt);
+    }
+
+    // Populate South America river basins
+    els.basinSelect.innerHTML = "";
+    for (const basin of metadata.basins) {
+      const opt = document.createElement("option");
+      opt.value = basin.id;
+      opt.textContent = basin.name;
+      els.basinSelect.appendChild(opt);
+    }
+
+    els.runDateText.textContent = `GloFAS v${metadata.glofas_version} · Run ${metadata.forecast_date} 00Z`;
+    timelineCtrl.init(metadata);
+    await refreshRiskLayer();
+  } catch (err) {
+    els.runDateText.textContent = "Awaiting forecast snapshot";
+    els.runBadgeDot.classList.add("status-dot--warn");
+    showToast(`Forecast data unavailable: ${err.message}`);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootstrap);
+} else {
+  bootstrap();
+}
