@@ -527,14 +527,6 @@
   .swatch--moderate { background: var(--risk-moderate); }
   .swatch--advisory { background: var(--risk-advisory); }
 
-  .attribution-note {
-    margin-block-start: 0.55rem;
-    padding-block-start: 0.45rem;
-    border-block-start: 1px solid var(--border-subtle);
-    font-size: 0.7rem;
-    color: var(--text-secondary);
-  }
-
   /* Bottom Forecast Timeline Bar */
   .timeline-bar {
     inset-block-end: 0.85rem;
@@ -826,7 +818,9 @@
   }
 
   @media (max-width: 760px) {
-    .subtitle,
+    .subtitle {
+      font-size: 0.68rem;
+    }
     .status-pill--metric {
       display: none;
     }
@@ -847,8 +841,7 @@
       gap: 0.3rem 0.65rem;
       font-size: 0.72rem;
     }
-    .legend-detail,
-    .legend-panel .attribution-note {
+    .legend-detail {
       display: none;
     }
   }
