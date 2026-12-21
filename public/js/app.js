@@ -12,10 +12,11 @@ const state = {
   day: 1,
   window: null,
   returnPeriod: "composite",
-  resolution: 4,
+  resolutionMode: "auto", // "auto" | "4" | "5"
+  activeResolution: 4,
   minProb: 10,
   showH3: true,
-  showHeat: false,
+  showZones: false,
   showWms: false,
   wmsLayerId: "sumAL41EGE",
 };
@@ -106,9 +107,26 @@ async function bootstrap() {
     onClose: () => mapCtrl.highlightSelectedCell(null),
   });
 
+  const resolveEffectiveResolution = (zoom) => {
+    const avail = state.metadata?.available_resolutions || [4];
+    if (state.resolutionMode !== "auto") {
+      return Number(state.resolutionMode);
+    }
+    if (zoom >= 6 && avail.includes(5)) return 5;
+    return avail.includes(4) ? 4 : avail[0];
+  };
+
   const mapCtrl = new FloodMapController("map", {
     onCellSelect: (cell) => {
-      drawerCtrl.open(cell, state.resolution, state.day);
+      drawerCtrl.open(cell, state.activeResolution, state.day);
+    },
+    onZoomChange: (zoom) => {
+      if (state.resolutionMode !== "auto" || !state.metadata) return;
+      const nextRes = resolveEffectiveResolution(zoom);
+      if (nextRes !== state.activeResolution) {
+        state.activeResolution = nextRes;
+        refreshRiskLayer();
+      }
     },
   });
 
@@ -128,11 +146,14 @@ async function bootstrap() {
         day: state.day,
         window: state.window,
         returnPeriod: state.returnPeriod,
-        resolution: state.resolution,
+        resolution: state.activeResolution,
         minProb: state.minProb,
       });
       els.activeCellsCount.textContent = data.total_cells.toLocaleString();
-      mapCtrl.renderCells(data.cells, state.returnPeriod);
+      mapCtrl.renderCells(data.cells, {
+        returnPeriod: state.returnPeriod,
+        resolution: state.activeResolution,
+      });
       hideToast();
     } catch (err) {
       showToast(`Could not load forecast risk: ${err.message}`);
@@ -153,8 +174,8 @@ async function bootstrap() {
   });
 
   els.layerHeat.addEventListener("change", () => {
-    state.showHeat = els.layerHeat.checked;
-    mapCtrl.setLayerVisibility({ showHeat: state.showHeat });
+    state.showZones = els.layerHeat.checked;
+    mapCtrl.setLayerVisibility({ showZones: state.showZones });
   });
 
   els.layerWms.addEventListener("change", () => {
@@ -187,7 +208,8 @@ async function bootstrap() {
   });
 
   els.h3ResSelect.addEventListener("change", () => {
-    state.resolution = Number(els.h3ResSelect.value);
+    state.resolutionMode = els.h3ResSelect.value;
+    state.activeResolution = resolveEffectiveResolution(mapCtrl.getZoom());
     drawerCtrl.close();
     refreshRiskLayer();
   });
@@ -220,16 +242,27 @@ async function bootstrap() {
       els.wmsLayerSelect.appendChild(opt);
     }
 
-    // Populate H3 resolutions available
+    // Populate H3 resolutions available (default to Auto: Res 4 continental -> Res 5 zoomed in)
     els.h3ResSelect.innerHTML = "";
+    if (metadata.available_resolutions.length > 1) {
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "auto";
+      autoOpt.textContent = "Auto (Zoom)";
+      autoOpt.selected = true;
+      els.h3ResSelect.appendChild(autoOpt);
+      state.resolutionMode = "auto";
+      state.activeResolution = resolveEffectiveResolution(mapCtrl.getZoom());
+    } else {
+      state.resolutionMode = String(metadata.default_resolution);
+      state.activeResolution = metadata.default_resolution;
+    }
     const resLabels = { 4: "Res 4 (~22 km)", 5: "Res 5 (~8.5 km)" };
     for (const res of metadata.available_resolutions) {
       const opt = document.createElement("option");
       opt.value = String(res);
       opt.textContent = resLabels[res] || `Res ${res}`;
-      if (res === metadata.default_resolution) {
+      if (state.resolutionMode !== "auto" && res === metadata.default_resolution) {
         opt.selected = true;
-        state.resolution = res;
       }
       els.h3ResSelect.appendChild(opt);
     }

@@ -20,7 +20,6 @@
   <link rel="stylesheet" href="/css/styles.css">
 
   <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
   <script defer src="https://cdn.jsdelivr.net/npm/h3-js@4.1.0/dist/h3-js.umd.js" crossorigin=""></script>
   <script type="module" src="/js/app.js"></script>
 </head>
@@ -79,7 +78,7 @@
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="layer-heat">
-              <span>Heatmap</span>
+              <span>Flood Zones</span>
             </label>
             <label class="toggle-chip toggle-chip--full">
               <input type="checkbox" id="layer-wms">
@@ -112,9 +111,10 @@
 
         <div class="control-row-2col">
           <div class="control-group">
-            <label for="h3-res-select">H3 Resolution</label>
+            <label for="h3-res-select">Detail / H3 Res</label>
             <select id="h3-res-select">
-              <option value="4" selected>Res 4 (~22 km)</option>
+              <option value="auto" selected>Auto (Zoom)</option>
+              <option value="4">Res 4 (~22 km)</option>
               <option value="5">Res 5 (~8.5 km)</option>
             </select>
           </div>

@@ -1,17 +1,19 @@
 /**
  * Leaflet map controller for South America Flood Forecasting:
  * - Default: Sparse Canvas-rendered H3 Hex Tiles ONLY over forecasted flood-risk zones
- * - Optional: Sparse Heatmap layer (leaflet.heat) over the same flood-risk zones
+ * - Optional: Geographic-scale Flood Zones (continuous merged risk wash scaling with zoom)
  * - Optional: Official Copernicus CEMS GloFAS OGC WMS-T overlay
  */
 
+import { GeographicFloodZoneLayer } from "./floodZoneLayer.js";
+
 const BASEMAPS = {
   dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_28w3_1_91e338b49cc6497d9db8b8f6",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
   },
   light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_28w3_1_91e338b49cc6497d9db8b8f6",
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
   },
 };
@@ -39,17 +41,20 @@ function escapeHtml(str) {
 }
 
 export class FloodMapController {
-  constructor(containerId, { onCellSelect }) {
+  constructor(containerId, { onCellSelect, onZoomChange }) {
     this.onCellSelect = onCellSelect;
+    this.onZoomChange = onZoomChange;
     this.selectedH3 = null;
     this.currentCells = [];
+    this.currentResolution = 4;
     this.currentReturnPeriod = "composite";
+    this.isDark = false;
 
     this.map = L.map(containerId, {
       center: [-15.5, -58.5],
       zoom: 4,
       minZoom: 3,
-      maxZoom: 11,
+      maxZoom: 12,
       zoomControl: false,
       preferCanvas: true,
       maxBounds: [
@@ -64,19 +69,30 @@ export class FloodMapController {
     this.basemapLayer = null;
     this.canvasRenderer = L.canvas({ padding: 0.4 });
     this.h3LayerGroup = L.layerGroup().addTo(this.map);
-    this.heatLayer = null;
+    this.floodZoneLayer = new GeographicFloodZoneLayer();
     this.wmsLayer = null;
 
     this.hexPolygons = new Map();
     this.showH3 = true;
-    this.showHeat = false;
+    this.showZones = false;
     this.showWms = false;
     this.wmsConfig = null;
     this.activeWmsLayerId = "sumAL41EGE";
+
+    this.map.on("zoomend", () => {
+      if (this.onZoomChange) {
+        this.onZoomChange(this.map.getZoom());
+      }
+    });
+  }
+
+  getZoom() {
+    return this.map.getZoom();
   }
 
   setBasemapTheme(isDark) {
-    const spec = isDark ? BASEMAPS.dark : BASEMAPS.light;
+    this.isDark = Boolean(isDark);
+    const spec = this.isDark ? BASEMAPS.dark : BASEMAPS.light;
     if (this.basemapLayer) {
       this.map.removeLayer(this.basemapLayer);
     }
@@ -86,6 +102,7 @@ export class FloodMapController {
       maxZoom: 19,
     }).addTo(this.map);
     this.basemapLayer.bringToBack();
+    this.floodZoneLayer.setTheme(this.isDark);
   }
 
   setWmsConfig(config) {
@@ -96,9 +113,9 @@ export class FloodMapController {
     }
   }
 
-  setLayerVisibility({ showH3, showHeat, showWms, wmsLayerId }) {
+  setLayerVisibility({ showH3, showZones, showWms, wmsLayerId }) {
     if (typeof showH3 === "boolean") this.showH3 = showH3;
-    if (typeof showHeat === "boolean") this.showHeat = showHeat;
+    if (typeof showZones === "boolean") this.showZones = showZones;
     if (typeof showWms === "boolean") this.showWms = showWms;
     if (wmsLayerId) this.activeWmsLayerId = wmsLayerId;
 
@@ -110,7 +127,7 @@ export class FloodMapController {
       this.map.removeLayer(this.h3LayerGroup);
     }
 
-    this._renderHeatLayer();
+    this._syncFloodZoneLayer();
     this._renderWmsLayer();
   }
 
@@ -131,11 +148,12 @@ export class FloodMapController {
     }
   }
 
-  renderCells(cells, returnPeriod = "composite") {
+  renderCells(cells, { returnPeriod = "composite", resolution = 4 } = {}) {
     this.currentCells = cells;
     this.currentReturnPeriod = returnPeriod;
+    this.currentResolution = resolution;
     this._renderH3Layer();
-    this._renderHeatLayer();
+    this._syncFloodZoneLayer();
   }
 
   _renderH3Layer() {
@@ -186,34 +204,19 @@ export class FloodMapController {
     }
   }
 
-  _renderHeatLayer() {
-    if (this.heatLayer) {
-      this.map.removeLayer(this.heatLayer);
-      this.heatLayer = null;
+  _syncFloodZoneLayer() {
+    if (this.showZones) {
+      if (!this.map.hasLayer(this.floodZoneLayer)) {
+        this.floodZoneLayer.addTo(this.map);
+      }
+      this.floodZoneLayer.setData(this.currentCells, {
+        resolution: this.currentResolution,
+        returnPeriod: this.currentReturnPeriod,
+      });
+      this.floodZoneLayer.setTheme(this.isDark);
+    } else if (this.map.hasLayer(this.floodZoneLayer)) {
+      this.map.removeLayer(this.floodZoneLayer);
     }
-    if (!this.showHeat || !L.heatLayer || !this.currentCells.length) {
-      return;
-    }
-
-    // Sparse heatmap points ONLY at forecasted flood-risk H3 centroids
-    const points = this.currentCells.map((cell) => {
-      const metric = metricForReturnPeriod(cell, this.currentReturnPeriod);
-      const weight = Math.max(0.18, Math.min(1.0, metric / 100));
-      return [cell.lat, cell.lon, weight];
-    });
-
-    this.heatLayer = L.heatLayer(points, {
-      radius: 26,
-      blur: 20,
-      maxZoom: 8,
-      minOpacity: 0.3,
-      gradient: {
-        0.15: "#06b6d4",
-        0.42: "#f59e0b",
-        0.7: "#f97316",
-        0.95: "#e11d48",
-      },
-    }).addTo(this.map);
   }
 
   _renderWmsLayer() {

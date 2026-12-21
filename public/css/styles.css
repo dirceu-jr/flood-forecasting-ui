@@ -829,6 +829,15 @@
     z-index: 25;
   }
 
+  /* Geographic Flood Zone canvas blend modes */
+  .flood-zone-canvas--light {
+    mix-blend-mode: multiply;
+  }
+
+  .flood-zone-canvas--dark {
+    mix-blend-mode: screen;
+  }
+
   /* Leaflet tooltip & control polish */
   .leaflet-tooltip.flood-tooltip {
     background: var(--surface-panel);
