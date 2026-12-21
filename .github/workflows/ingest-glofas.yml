@@ -24,11 +24,11 @@ jobs:
       - name: Sync pipeline environment
         run: uv sync --project pipeline
 
-      - name: Cache static GloFAS v5.0 South America thresholds
+      - name: Cache static GloFAS v5.0 thresholds and river-to-H3 lookup
         uses: actions/cache@v4
         with:
           path: data/thresholds
-          key: glofas-v5-sa-thresholds-v1
+          key: glofas-v5-sa-thresholds-h3-v2
 
       - name: Ingest live GloFAS v5.0 forecast for South America
         env:

@@ -6,7 +6,7 @@
   "source_mode": "live_ewds",
   "threshold_source": "glofas_v5_return_periods_1980_2025",
   "forecast_date": "2026-12-21",
-  "generated_at": "2026-12-21T17:49:25.631646+00:00",
+  "generated_at": "2026-12-21T23:27:41.166841+00:00",
   "available_resolutions": [
     4,
     5

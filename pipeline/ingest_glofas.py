@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Live Copernicus CEMS GloFAS v5.0 ingestion & sparse H3 flood-risk aggregation pipeline.
 
-Downloads operational GloFAS v5.0 river discharge ensemble forecasts (ECMWF IFS,
-51 ensemble members: 1 control + 50 perturbed) for South America from the Early
-Warning Data Store (EWDS), compares against official GloFAS v5.0 return period
-thresholds (2-year, 5-year, 20-year) and upstream drainage mask (>= 250 km^2),
-and outputs sparse H3 hexagon JSON snapshots (only forecasted flood-risk areas).
+Optimized for speed, low bandwidth, and low RAM:
+1. Native zipped GRIB2 downloads ("data_format": "grib", "download_format": "zip") skip
+   ECMWF server-side NetCDF conversion and reduce transfer size.
+2. Day-by-day lazy streaming processes one lead day at a time (~150 MB peak RAM vs ~4 GB).
+3. Static South America river-pixel -> H3 lookup cache stored in data/thresholds/ eliminates
+   repeated H3 indexing and basin labeling across daily runs.
 """
 
 from __future__ import annotations
@@ -15,12 +16,15 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import zipfile
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import cdsapi
+import cfgrib
 import h3
 import numpy as np
 import requests
@@ -68,6 +72,19 @@ BASIN_REGIONS: list[tuple[str, float, float, float, float]] = [
     ("Pacific & Andean Rivers", -42.0, -76.5, -18.0, -68.0),
     ("Patagonia Basin", -56.0, -76.0, -38.5, -62.0),
 ]
+
+
+@dataclass
+class LazyForecastSource:
+    """Lazy wrapper around a single control or perturbed forecast xarray DataArray."""
+
+    ds: xr.Dataset
+    da: xr.DataArray
+    step_dim: str
+    lat_dim: str
+    lon_dim: str
+    has_number_dim: bool
+    n_members: int
 
 
 def label_basin(lat: float, lon: float) -> str:
@@ -173,14 +190,18 @@ def download_glofas_forecast(
     api_key: str,
     include_ensemble: bool = True,
 ) -> list[Path]:
-    """Download GloFAS v5.0 forecast NetCDF files for South America from EWDS."""
+    """Download GloFAS v5.0 forecast GRIB2 files (zipped) for South America from EWDS."""
     raw_dir.mkdir(parents=True, exist_ok=True)
     date_slug = forecast_date.strftime("%Y%m%d")
-    extract_dir = raw_dir / f"glofas_v5_{date_slug}_d{lead_days}"
-    existing_ncs = sorted(extract_dir.glob("*.nc")) if extract_dir.exists() else []
-    if existing_ncs:
-        print(f"[ewds] Reusing cached forecast NetCDF files in {extract_dir} ({len(existing_ncs)} files)")
-        return existing_ncs
+    extract_dir = raw_dir / f"glofas_v5_{date_slug}_d{lead_days}_grib"
+    extensions = ("*.grib", "*.grib2", "*.grb")
+
+    if extract_dir.exists():
+        existing = sorted(p for ext in extensions for p in extract_dir.glob(ext))
+        if existing:
+            total_mb = sum(p.stat().st_size for p in existing) / 1e6
+            print(f"[ewds] Reusing cached GRIB2 files in {extract_dir} ({len(existing)} files, {total_mb:.1f} MB)")
+            return existing
 
     leadtime_hours = [str(d * 24) for d in range(1, lead_days + 1)]
     product_types = ["control_forecast", "ensemble_perturbed_forecasts"] if include_ensemble else ["control_forecast"]
@@ -195,51 +216,69 @@ def download_glofas_forecast(
         "month": [f"{forecast_date.month:02d}"],
         "day": [f"{forecast_date.day:02d}"],
         "leadtime_hour": leadtime_hours,
-        "data_format": "netcdf",
+        "data_format": "grib",
         "download_format": "zip",
         "area": SA_AREA,
     }
 
-    print(f"[ewds] Requesting GloFAS v5.0 forecast for {forecast_date.isoformat()} (Days 1–{lead_days}, products={product_types}) ...")
+    print(
+        f"[ewds] Requesting GloFAS v5.0 (GRIB2/zip) for {forecast_date.isoformat()} "
+        f"(Days 1–{lead_days}, products={product_types}) ..."
+    )
     client = cdsapi.Client(url=api_url, key=api_key, quiet=False)
-    zip_path = raw_dir / f"glofas_v5_{date_slug}_d{lead_days}.zip"
-    client.retrieve("cems-glofas-forecast", request_payload, str(zip_path))
+    download_path = raw_dir / f"glofas_v5_{date_slug}_d{lead_days}.grib.zip"
+    client.retrieve("cems-glofas-forecast", request_payload, str(download_path))
 
     extract_dir.mkdir(parents=True, exist_ok=True)
-    if zipfile.is_zipfile(zip_path):
-        with zipfile.ZipFile(zip_path, "r") as zf:
+    if zipfile.is_zipfile(download_path):
+        with zipfile.ZipFile(download_path, "r") as zf:
             zf.extractall(extract_dir)
-        zip_path.unlink(missing_ok=True)
+        download_path.unlink(missing_ok=True)
     else:
-        # Unarchived single NetCDF returned
-        target_nc = extract_dir / f"glofas_v5_{date_slug}.nc"
-        zip_path.rename(target_nc)
+        download_path.rename(extract_dir / f"glofas_v5_{date_slug}.grib2")
 
-    nc_files = sorted(extract_dir.glob("*.nc"))
-    if not nc_files:
-        raise RuntimeError(f"No .nc files found after extracting EWDS archive into {extract_dir}")
-    print(f"[ewds] Downloaded {len(nc_files)} NetCDF file(s): {[p.name for p in nc_files]}")
-    return nc_files
+    files = sorted(p for ext in extensions for p in extract_dir.glob(ext))
+    if not files:
+        files = sorted(p for p in extract_dir.iterdir() if p.is_file() and not p.name.startswith("."))
+    if not files:
+        raise RuntimeError(f"No GRIB2 forecast files found in {extract_dir}")
+
+    total_mb = sum(p.stat().st_size for p in files) / 1e6
+    print(f"[ewds] Downloaded {len(files)} GRIB2 file(s) ({total_mb:.1f} MB): {[p.name for p in files]}")
+    return files
 
 
-def load_ensemble_discharge(nc_files: list[Path]) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
-    """Load control + perturbed NetCDF files into unified array shape (member, step, lat, lon)."""
-    member_arrays: list[np.ndarray] = []
+def _extract_step_days(raw_steps: np.ndarray) -> list[int]:
+    if np.issubdtype(raw_steps.dtype, np.timedelta64):
+        hours = (raw_steps / np.timedelta64(1, "h")).astype(float)
+        return [max(1, int(round(h / 24.0))) for h in hours]
+    if np.issubdtype(raw_steps.dtype, np.floating) or np.issubdtype(raw_steps.dtype, np.integer):
+        return [max(1, int(round(float(h) / 24.0))) for h in raw_steps]
+    return list(range(1, len(raw_steps) + 1))
+
+
+def open_lazy_forecast_sources(files: list[Path]) -> tuple[list[LazyForecastSource], np.ndarray, np.ndarray, list[int]]:
+    """Open GRIB2 forecast files lazily via cfgrib without loading full 4D tensors into RAM."""
+    sources: list[LazyForecastSource] = []
     lats: np.ndarray | None = None
     lons: np.ndarray | None = None
     step_days: list[int] | None = None
 
-    for nc_path in nc_files:
-        with xr.open_dataset(nc_path, decode_timedelta=False) as ds:
+    for path in files:
+        # cfgrib.open_datasets splits control (cf) and perturbed (pf) into separate lazy datasets
+        datasets = cfgrib.open_datasets(str(path), backend_kwargs={"indexpath": ""})
+
+        for ds in datasets:
+            if not ds.data_vars:
+                ds.close()
+                continue
             var_name = (
-                "avg_dis"
-                if "avg_dis" in ds.data_vars
-                else ("dis24" if "dis24" in ds.data_vars else _first_data_var(ds).name)
+                "dis24"
+                if "dis24" in ds.data_vars
+                else ("avg_dis" if "avg_dis" in ds.data_vars else _first_data_var(ds).name)
             )
             da = ds[var_name]
-            print(f"[parse] {nc_path.name}: var={var_name}, dims={da.dims}, shape={da.shape}")
 
-            # Squeeze singleton forecast_reference_time / time dimensions if present
             for dim in list(da.dims):
                 if (
                     dim not in ("number", "forecast_period", "step", "latitude", "longitude", "lat", "lon")
@@ -249,41 +288,63 @@ def load_ensemble_discharge(nc_files: list[Path]) -> tuple[np.ndarray, np.ndarra
 
             lat_dim = "latitude" if "latitude" in da.dims else "lat"
             lon_dim = "longitude" if "longitude" in da.dims else "lon"
-            if "forecast_period" in da.dims:
-                step_dim = "forecast_period"
-            elif "step" in da.dims:
+            if "step" in da.dims:
                 step_dim = "step"
+            elif "forecast_period" in da.dims:
+                step_dim = "forecast_period"
             elif "time" in da.dims:
                 step_dim = "time"
             else:
                 step_dim = "valid_time"
 
+            has_num = "number" in da.dims
+            n_mem = int(da.sizes["number"]) if has_num else 1
+            print(f"[lazy] {path.name}: var={var_name}, dims={da.dims}, shape={da.shape}, members={n_mem}")
+
             if lats is None:
                 lats = da[lat_dim].values.astype(np.float64)
                 raw_lons = da[lon_dim].values.astype(np.float64)
-                # Normalize 0..360 longitudes (ECMWF GRIB->NetCDF convention) to -180..180
                 lons = ((raw_lons + 180.0) % 360.0) - 180.0
-                raw_steps = da[step_dim].values
-                if np.issubdtype(raw_steps.dtype, np.timedelta64):
-                    hours = (raw_steps / np.timedelta64(1, "h")).astype(int)
-                    step_days = [max(1, int(round(h / 24))) for h in hours]
-                elif np.issubdtype(raw_steps.dtype, np.floating) or np.issubdtype(raw_steps.dtype, np.integer):
-                    # forecast_period is in hours (24, 48, ..., 360)
-                    step_days = [max(1, int(round(float(h) / 24.0))) for h in raw_steps]
-                else:
-                    step_days = list(range(1, len(raw_steps) + 1))
+                step_days = _extract_step_days(da[step_dim].values)
 
-            if "number" in da.dims:
-                arr = da.transpose("number", step_dim, lat_dim, lon_dim).values.astype(np.float32)
+            sources.append(
+                LazyForecastSource(
+                    ds=ds,
+                    da=da,
+                    step_dim=step_dim,
+                    lat_dim=lat_dim,
+                    lon_dim=lon_dim,
+                    has_number_dim=has_num,
+                    n_members=n_mem,
+                )
+            )
+
+    if not sources or lats is None or lons is None or step_days is None:
+        raise RuntimeError(f"Could not open any forecast data arrays from {files}")
+
+    total_members = sum(s.n_members for s in sources)
+    print(f"[lazy] Ready to stream {len(step_days)} lead days × {total_members} ensemble members on ({len(lats)}, {len(lons)}) grid")
+    return sources, lats, lons, step_days
+
+
+def iter_lead_day_river_slices(
+    sources: list[LazyForecastSource],
+    step_days: list[int],
+    valid_rows: np.ndarray,
+    valid_cols: np.ndarray,
+) -> Iterator[tuple[int, np.ndarray]]:
+    """Stream one lead day at a time, returning (lead_day, array[n_members, n_valid_river_pixels])."""
+    for step_idx, lead_day in enumerate(step_days):
+        chunks: list[np.ndarray] = []
+        for src in sources:
+            da_day = src.da.isel({src.step_dim: step_idx})
+            if src.has_number_dim:
+                arr = da_day.transpose("number", src.lat_dim, src.lon_dim).values.astype(np.float32, copy=False)
+                chunks.append(arr[:, valid_rows, valid_cols])
             else:
-                arr = da.transpose(step_dim, lat_dim, lon_dim).values.astype(np.float32)[np.newaxis, ...]
-
-            member_arrays.append(arr)
-
-    assert lats is not None and lons is not None and step_days is not None
-    ensemble = np.concatenate(member_arrays, axis=0)  # (N_members, N_steps, N_lat, N_lon)
-    print(f"[parse] Combined ensemble shape: {ensemble.shape} (members={ensemble.shape[0]}, days={ensemble.shape[1]})")
-    return ensemble, lats, lons, step_days
+                arr = da_day.transpose(src.lat_dim, src.lon_dim).values.astype(np.float32, copy=False)
+                chunks.append(arr[valid_rows, valid_cols][np.newaxis, :])
+        yield lead_day, np.concatenate(chunks, axis=0)
 
 
 def align_threshold_grid(nc_path: Path, target_lats: np.ndarray, target_lons: np.ndarray) -> np.ndarray:
@@ -299,23 +360,55 @@ def align_threshold_grid(nc_path: Path, target_lats: np.ndarray, target_lons: np
         return aligned.values.astype(np.float32)
 
 
-def build_sparse_h3_snapshots(
-    ensemble: np.ndarray,
+def load_or_build_river_h3_lookup(
+    thresholds_dir: Path,
+    threshold_files: dict[str, Path],
     lats: np.ndarray,
     lons: np.ndarray,
-    step_days: list[int],
-    rl2: np.ndarray,
-    rl5: np.ndarray,
-    rl20: np.ndarray,
-    uparea: np.ndarray,
-    forecast_date: dt.date,
-    output_dir: Path,
     resolutions: list[int],
-) -> None:
-    """Compute exceedance probabilities and aggregate active flood-risk pixels into sparse H3 JSON files."""
-    n_members, n_steps, n_lat, n_lon = ensemble.shape
+) -> dict[str, Any]:
+    """Load or build & cache the static South America river-pixel -> H3 lookup table.
 
-    # Operational GloFAS masking: valid return periods + river catchment >= 250 km^2
+    Caches valid river pixel indices, aligned 2y/5y/20y thresholds, unique H3 cell metadata
+    (centroid lat/lon + river basin label), and integer pixel->hex mappings so daily runs
+    skip all H3 indexing and spatial labeling (~2–3s total processing).
+    """
+    res_tag = "_".join(str(r) for r in sorted(resolutions))
+    cache_path = thresholds_dir / f"sa_glofas_v5_river_h3_lookup_r{res_tag}.npz"
+    grid_sig = np.array(
+        [len(lats), len(lons), round(float(lats[0]), 4), round(float(lats[-1]), 4), round(float(lons[0]), 4), round(float(lons[-1]), 4)],
+        dtype=np.float64,
+    )
+
+    if cache_path.exists():
+        data = np.load(cache_path, allow_pickle=False)
+        if "grid_sig" in data and np.allclose(data["grid_sig"], grid_sig, atol=1e-3):
+            print(f"[cache] Reusing cached static river->H3 lookup: {cache_path.name} ({cache_path.stat().st_size / 1e6:.2f} MB)")
+            lookup: dict[str, Any] = {
+                "valid_rows": data["valid_rows"],
+                "valid_cols": data["valid_cols"],
+                "valid_rl2": data["valid_rl2"],
+                "valid_rl5": data["valid_rl5"],
+                "valid_rl20": data["valid_rl20"],
+                "res": {},
+            }
+            for res in resolutions:
+                lookup["res"][res] = {
+                    "pix_to_hex": data[f"pix_to_hex_{res}"],
+                    "hex_ids": data[f"hex_ids_{res}"].tolist(),
+                    "hex_lats": data[f"hex_lats_{res}"],
+                    "hex_lons": data[f"hex_lons_{res}"],
+                    "hex_basins": data[f"hex_basins_{res}"].tolist(),
+                }
+            return lookup
+        print("[cache] Grid signature changed; rebuilding static river->H3 lookup cache ...")
+
+    t0 = time.perf_counter()
+    rl2 = align_threshold_grid(threshold_files["rl_2"], lats, lons)
+    rl5 = align_threshold_grid(threshold_files["rl_5"], lats, lons)
+    rl20 = align_threshold_grid(threshold_files["rl_20"], lats, lons)
+    uparea = align_threshold_grid(threshold_files["uparea"], lats, lons)
+
     valid_mask = (
         np.isfinite(rl2)
         & np.isfinite(rl5)
@@ -326,50 +419,116 @@ def build_sparse_h3_snapshots(
         & np.isfinite(uparea)
         & (uparea >= MIN_UPAREA_M2)
     )
-    valid_count = int(valid_mask.sum())
-    print(f"[process] Valid river grid cells in South America (>=250 km^2): {valid_count:,} / {n_lat * n_lon:,}")
-
-    # Precompute valid pixel coordinates & H3 indices per resolution
     valid_rows, valid_cols = np.where(valid_mask)
+    valid_rows = valid_rows.astype(np.int32)
+    valid_cols = valid_cols.astype(np.int32)
     valid_lats = lats[valid_rows]
     valid_lons = lons[valid_cols]
-    valid_rl2 = rl2[valid_rows, valid_cols]
-    valid_rl5 = rl5[valid_rows, valid_cols]
-    valid_rl20 = rl20[valid_rows, valid_cols]
+    valid_rl2 = rl2[valid_rows, valid_cols].astype(np.float32)
+    valid_rl5 = rl5[valid_rows, valid_cols].astype(np.float32)
+    valid_rl20 = rl20[valid_rows, valid_cols].astype(np.float32)
 
-    h3_by_res: dict[int, list[str]] = {}
+    print(f"[cache] Building static river->H3 lookup for {len(valid_rows):,} valid river pixels (>=250 km^2) ...")
+
+    save_payload: dict[str, Any] = {
+        "grid_sig": grid_sig,
+        "valid_rows": valid_rows,
+        "valid_cols": valid_cols,
+        "valid_rl2": valid_rl2,
+        "valid_rl5": valid_rl5,
+        "valid_rl20": valid_rl20,
+    }
+    lookup = {
+        "valid_rows": valid_rows,
+        "valid_cols": valid_cols,
+        "valid_rl2": valid_rl2,
+        "valid_rl5": valid_rl5,
+        "valid_rl20": valid_rl20,
+        "res": {},
+    }
+
     for res in resolutions:
-        print(f"[process] Mapping {valid_count:,} river pixels to H3 resolution {res} ...")
-        h3_by_res[res] = [
-            h3.latlng_to_cell(float(la), float(lo), res)
-            for la, lo in zip(valid_lats, valid_lons)
-        ]
+        id_to_idx: dict[str, int] = {}
+        hex_ids: list[str] = []
+        hex_lats: list[float] = []
+        hex_lons: list[float] = []
+        hex_basins: list[str] = []
+        pix_to_hex = np.empty(len(valid_rows), dtype=np.int32)
 
-    # Prepare output directories
+        for i, (la, lo) in enumerate(zip(valid_lats, valid_lons)):
+            cid = h3.latlng_to_cell(float(la), float(lo), res)
+            idx = id_to_idx.get(cid)
+            if idx is None:
+                idx = len(hex_ids)
+                id_to_idx[cid] = idx
+                c_lat, c_lon = h3.cell_to_latlng(cid)
+                hex_ids.append(cid)
+                hex_lats.append(round(c_lat, 4))
+                hex_lons.append(round(c_lon, 4))
+                hex_basins.append(label_basin(c_lat, c_lon))
+            pix_to_hex[i] = idx
+
+        hex_lats_arr = np.array(hex_lats, dtype=np.float32)
+        hex_lons_arr = np.array(hex_lons, dtype=np.float32)
+        save_payload[f"pix_to_hex_{res}"] = pix_to_hex
+        save_payload[f"hex_ids_{res}"] = np.array(hex_ids, dtype="U16")
+        save_payload[f"hex_lats_{res}"] = hex_lats_arr
+        save_payload[f"hex_lons_{res}"] = hex_lons_arr
+        save_payload[f"hex_basins_{res}"] = np.array(hex_basins, dtype="U40")
+
+        lookup["res"][res] = {
+            "pix_to_hex": pix_to_hex,
+            "hex_ids": hex_ids,
+            "hex_lats": hex_lats_arr,
+            "hex_lons": hex_lons_arr,
+            "hex_basins": hex_basins,
+        }
+        print(f"[cache]   Res {res}: {len(hex_ids):,} unique river hexagons indexed")
+
+    np.savez_compressed(cache_path, **save_payload)
+    print(f"[cache] Saved {cache_path.name} ({cache_path.stat().st_size / 1e6:.2f} MB) in {time.perf_counter() - t0:.2f}s")
+    return lookup
+
+
+def build_sparse_h3_snapshots_streaming(
+    sources: list[LazyForecastSource],
+    step_days: list[int],
+    lookup: dict[str, Any],
+    forecast_date: dt.date,
+    output_dir: Path,
+    resolutions: list[int],
+) -> None:
+    """Stream one lead day at a time and write sparse H3 JSON snapshots."""
+    t0 = time.perf_counter()
+    valid_rows = lookup["valid_rows"]
+    valid_cols = lookup["valid_cols"]
+    valid_rl2 = lookup["valid_rl2"]
+    valid_rl5 = lookup["valid_rl5"]
+    valid_rl20 = lookup["valid_rl20"]
+
     output_dir.mkdir(parents=True, exist_ok=True)
     for res in resolutions:
         (output_dir / f"res{res}").mkdir(parents=True, exist_ok=True)
 
-    # Track per-resolution cell 15-day time series & daily summaries (for default resolution)
     default_res = resolutions[0]
     timeseries_by_res: dict[int, dict[str, dict[str, Any]]] = {res: {} for res in resolutions}
     daily_summaries: list[dict[str, Any]] = []
+    n_members = sum(s.n_members for s in sources)
 
-    for step_idx, lead_day in enumerate(step_days):
+    for lead_day, day_river_slice in iter_lead_day_river_slices(sources, step_days, valid_rows, valid_cols):
         valid_date = (forecast_date + dt.timedelta(days=lead_day)).isoformat()
-        # Extract (n_members, valid_count)
-        step_slice = ensemble[:, step_idx, valid_rows, valid_cols]
+        mem_count = day_river_slice.shape[0]
 
         # Exceedance probabilities across ensemble members (%)
-        p2_arr = (np.sum(step_slice > valid_rl2[np.newaxis, :], axis=0) / n_members) * 100.0
-        p5_arr = (np.sum(step_slice > valid_rl5[np.newaxis, :], axis=0) / n_members) * 100.0
-        p20_arr = (np.sum(step_slice > valid_rl20[np.newaxis, :], axis=0) / n_members) * 100.0
+        p2_arr = (np.sum(day_river_slice > valid_rl2[np.newaxis, :], axis=0) / mem_count) * 100.0
+        p5_arr = (np.sum(day_river_slice > valid_rl5[np.newaxis, :], axis=0) / mem_count) * 100.0
+        p20_arr = (np.sum(day_river_slice > valid_rl20[np.newaxis, :], axis=0) / mem_count) * 100.0
 
-        # Sparse selection: ONLY pixels with forecasted flood exceedance >= MIN_ACTIVE_PROB_PCT
+        # Sparse selection: ONLY river pixels with forecasted flood exceedance >= MIN_ACTIVE_PROB_PCT
         active_indices = np.where(p2_arr >= MIN_ACTIVE_PROB_PCT)[0]
 
         if len(active_indices) > 0:
-            active_slice = step_slice[:, active_indices]
+            active_slice = day_river_slice[:, active_indices]
             med_dis = np.nanmedian(active_slice, axis=0)
             max_dis = np.nanmax(active_slice, axis=0)
         else:
@@ -377,11 +536,16 @@ def build_sparse_h3_snapshots(
             max_dis = np.array([], dtype=np.float32)
 
         for res in resolutions:
-            h3_lookup = h3_by_res[res]
-            # Group active river pixels by H3 cell, retaining peak flood signal per hex
-            buckets: dict[str, dict[str, Any]] = {}
+            res_meta = lookup["res"][res]
+            pix_to_hex = res_meta["pix_to_hex"]
+            hex_ids = res_meta["hex_ids"]
+            hex_lats = res_meta["hex_lats"]
+            hex_lons = res_meta["hex_lons"]
+            hex_basins = res_meta["hex_basins"]
+
+            buckets: dict[int, dict[str, Any]] = {}
             for local_i, pix_i in enumerate(active_indices):
-                cell_id = h3_lookup[pix_i]
+                hex_idx = int(pix_to_hex[pix_i])
                 p2_val = round(float(p2_arr[pix_i]), 1)
                 p5_val = round(float(p5_arr[pix_i]), 1)
                 p20_val = round(float(p20_arr[pix_i]), 1)
@@ -389,7 +553,7 @@ def build_sparse_h3_snapshots(
                 max_val = round(float(max_dis[local_i]), 1)
                 severity, risk_score = classify_severity(p2_val, p5_val, p20_val)
 
-                existing = buckets.get(cell_id)
+                existing = buckets.get(hex_idx)
                 if existing is None or (risk_score, p20_val, p5_val, p2_val, med_val) > (
                     existing["risk_score"],
                     existing["p20"],
@@ -397,11 +561,10 @@ def build_sparse_h3_snapshots(
                     existing["p2"],
                     existing["discharge_median"],
                 ):
-                    c_lat, c_lon = h3.cell_to_latlng(cell_id)
-                    buckets[cell_id] = {
-                        "h3": cell_id,
-                        "lat": round(c_lat, 4),
-                        "lon": round(c_lon, 4),
+                    buckets[hex_idx] = {
+                        "h3": hex_ids[hex_idx],
+                        "lat": round(float(hex_lats[hex_idx]), 4),
+                        "lon": round(float(hex_lons[hex_idx]), 4),
                         "p2": p2_val,
                         "p5": p5_val,
                         "p20": p20_val,
@@ -412,7 +575,7 @@ def build_sparse_h3_snapshots(
                         "threshold_2y": round(float(valid_rl2[pix_i]), 1),
                         "threshold_5y": round(float(valid_rl5[pix_i]), 1),
                         "threshold_20y": round(float(valid_rl20[pix_i]), 1),
-                        "basin": label_basin(c_lat, c_lon),
+                        "basin": hex_basins[hex_idx],
                     }
 
             day_cells = sorted(buckets.values(), key=lambda c: c["risk_score"], reverse=True)
@@ -429,7 +592,6 @@ def build_sparse_h3_snapshots(
                 encoding="utf-8",
             )
 
-            # Accumulate per-cell time series
             ts_store = timeseries_by_res[res]
             for cell in day_cells:
                 cid = cell["h3"]
@@ -482,7 +644,6 @@ def build_sparse_h3_snapshots(
             f"moderate={daily_summaries[-1]['moderate_cells']})"
         )
 
-    # Finalize complete dense-in-time series per active H3 cell (fills 0% on non-flood days)
     for res in resolutions:
         finalized_cells: dict[str, Any] = {}
         for cid, rec in timeseries_by_res[res].items():
@@ -490,22 +651,21 @@ def build_sparse_h3_snapshots(
             for d in step_days:
                 vdate = (forecast_date + dt.timedelta(days=d)).isoformat()
                 pt = rec["by_day"].get(d)
-                if pt:
-                    series.append(pt)
-                else:
-                    series.append(
-                        {
-                            "day": d,
-                            "valid_date": vdate,
-                            "p2": 0.0,
-                            "p5": 0.0,
-                            "p20": 0.0,
-                            "risk_score": 0.0,
-                            "severity": "advisory",
-                            "discharge_median": 0.0,
-                            "discharge_max": 0.0,
-                        }
-                    )
+                series.append(
+                    pt
+                    if pt
+                    else {
+                        "day": d,
+                        "valid_date": vdate,
+                        "p2": 0.0,
+                        "p5": 0.0,
+                        "p20": 0.0,
+                        "risk_score": 0.0,
+                        "severity": "advisory",
+                        "discharge_median": 0.0,
+                        "discharge_max": 0.0,
+                    }
+                )
             finalized_cells[cid] = {
                 "lat": rec["lat"],
                 "lon": rec["lon"],
@@ -536,7 +696,7 @@ def build_sparse_h3_snapshots(
         "daily_summaries": daily_summaries,
     }
     (output_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    print(f"[done] Wrote GloFAS v5.0 sparse H3 snapshots to {output_dir}")
+    print(f"[done] Streamed & wrote GloFAS v5.0 sparse H3 snapshots to {output_dir} in {time.perf_counter() - t0:.2f}s")
 
 
 def parse_args() -> argparse.Namespace:
@@ -565,17 +725,20 @@ def main() -> int:
     raw_dir = project_root / "data" / "raw"
     output_dir = project_root / "data" / "processed"
 
-    print(f"=== GloFAS v5.0 South America Ingestion | Run Date: {forecast_date.isoformat()} | Days: 1–{args.days} ===")
+    print(
+        f"=== GloFAS v5.0 South America Ingestion | Run Date: {forecast_date.isoformat()} "
+        f"| Days: 1–{args.days} | Format: GRIB2 ==="
+    )
 
     # 1. Ensure official GloFAS v5.0 return-period threshold & upstream area rasters
     threshold_files = ensure_thresholds(thresholds_dir)
 
-    # 2. Download operational GloFAS v5.0 ensemble forecast from EWDS (try latest date, fall back 1 day if needed)
-    nc_files: list[Path] | None = None
+    # 2. Download operational GloFAS v5.0 ensemble forecast (native zipped GRIB2)
+    forecast_files: list[Path] | None = None
     for offset in (0, 1, 2):
         candidate = forecast_date - dt.timedelta(days=offset)
         try:
-            nc_files = download_glofas_forecast(
+            forecast_files = download_glofas_forecast(
                 forecast_date=candidate,
                 raw_dir=raw_dir,
                 lead_days=args.days,
@@ -599,29 +762,31 @@ def main() -> int:
                 raise
             print(f"[warn] Forecast for {candidate.isoformat()} unavailable ({exc}); trying previous day...")
 
-    assert nc_files is not None
+    assert forecast_files is not None
 
-    # 3. Load ensemble discharge & align static v5.0 return period thresholds
-    ensemble, lats, lons, step_days = load_ensemble_discharge(nc_files)
-    rl2 = align_threshold_grid(threshold_files["rl_2"], lats, lons)
-    rl5 = align_threshold_grid(threshold_files["rl_5"], lats, lons)
-    rl20 = align_threshold_grid(threshold_files["rl_20"], lats, lons)
-    uparea = align_threshold_grid(threshold_files["uparea"], lats, lons)
+    # 3. Open forecast lazily & load/build cached static river-pixel -> H3 lookup table
+    sources, lats, lons, step_days = open_lazy_forecast_sources(forecast_files)
+    try:
+        lookup = load_or_build_river_h3_lookup(
+            thresholds_dir=thresholds_dir,
+            threshold_files=threshold_files,
+            lats=lats,
+            lons=lons,
+            resolutions=args.resolutions,
+        )
 
-    # 4. Aggregate ONLY forecasted flood-risk cells into sparse H3 hex JSON snapshots
-    build_sparse_h3_snapshots(
-        ensemble=ensemble,
-        lats=lats,
-        lons=lons,
-        step_days=step_days,
-        rl2=rl2,
-        rl5=rl5,
-        rl20=rl20,
-        uparea=uparea,
-        forecast_date=forecast_date,
-        output_dir=output_dir,
-        resolutions=args.resolutions,
-    )
+        # 4. Stream one lead day at a time into sparse H3 JSON snapshots
+        build_sparse_h3_snapshots_streaming(
+            sources=sources,
+            step_days=step_days,
+            lookup=lookup,
+            forecast_date=forecast_date,
+            output_dir=output_dir,
+            resolutions=args.resolutions,
+        )
+    finally:
+        for src in sources:
+            src.ds.close()
     return 0
 
 
