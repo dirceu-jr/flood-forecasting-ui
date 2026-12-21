@@ -3,6 +3,15 @@
  * and play/pause animation).
  */
 
+import { formatCalendarDate, formatDateRange } from "./dates.js";
+
+const WINDOW_RANGES = {
+  "1-3d": [1, 3],
+  "4-10d": [4, 10],
+  "11-15d": [11, 15],
+  "11-30d": [11, 30],
+};
+
 export function syncSliderProgress(slider) {
   slider.style.setProperty("--attr-min", slider.min || "0");
   slider.style.setProperty("--attr-max", slider.max || "100");
@@ -124,21 +133,32 @@ export class TimelineController {
   _updateLabels() {
     if (this.mode === "window") {
       const titles = {
-        "1-3d": "Days 1–3 (Short-Range Window)",
-        "4-10d": "Days 4–10 (Medium-Range Window)",
-        "11-15d": "Days 11–15 (Extended-Range Window)",
+        "1-3d": "Days 1–3 (Short-Range)",
+        "4-10d": "Days 4–10 (Medium-Range)",
+        "11-15d": "Days 11–15 (Extended-Range)",
       };
       this.horizonLabel.textContent = titles[this.currentWindow] || `Window ${this.currentWindow}`;
-      this.validDateLabel.textContent = "Peak flood risk across window";
-      this.daySlider.setAttribute("aria-valuetext", this.horizonLabel.textContent);
+
+      const bounds = WINDOW_RANGES[this.currentWindow];
+      const inRange = bounds
+        ? this.summaries.filter((s) => s.day >= bounds[0] && s.day <= bounds[1])
+        : [];
+      if (inRange.length) {
+        const rangeLabel = formatDateRange(inRange[0].valid_date, inRange[inRange.length - 1].valid_date);
+        this.validDateLabel.textContent = `${rangeLabel} · Peak risk`;
+      } else {
+        this.validDateLabel.textContent = "Peak flood risk across window";
+      }
+      this.daySlider.setAttribute("aria-valuetext", `${this.horizonLabel.textContent}, ${this.validDateLabel.textContent}`);
       return;
     }
 
     const summary = this.summaries.find((s) => s.day === this.currentDay);
     const label = this.currentDay === 1 ? "Day 1 (Next 24h)" : `Day ${this.currentDay} (+${this.currentDay * 24}h)`;
+    const formattedDate = summary ? formatCalendarDate(summary.valid_date) : "";
     this.horizonLabel.textContent = label;
-    this.validDateLabel.textContent = summary ? `Valid ${summary.valid_date}` : "";
-    this.daySlider.setAttribute("aria-valuetext", `${label}${summary ? `, ${summary.valid_date}` : ""}`);
+    this.validDateLabel.textContent = formattedDate;
+    this.daySlider.setAttribute("aria-valuetext", `${label}${formattedDate ? `, ${formattedDate}` : ""}`);
   }
 
   _emit() {

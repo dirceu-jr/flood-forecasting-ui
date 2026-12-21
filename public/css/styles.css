@@ -155,25 +155,31 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    padding: 0.3rem 0.7rem;
+    block-size: 34px;
+    box-sizing: border-box;
+    padding-inline: 0.75rem;
     border-radius: var(--radius-pill);
     background: var(--surface-elevated);
     border: 1px solid var(--border-subtle);
     font-size: 0.78rem;
+    line-height: 1;
     white-space: nowrap;
+  }
+
+  .status-pill > span:not(.status-dot) {
+    text-box: trim-both cap alphabetic;
   }
 
   .status-dot {
     inline-size: 8px;
     block-size: 8px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: #10b981;
-    box-shadow: 0 0 0 3px rgb(16 185 129 / 0.25);
   }
 
   .status-dot--warn {
     background: var(--risk-moderate);
-    box-shadow: 0 0 0 3px rgb(245 158 11 / 0.25);
   }
 
   /* Theme toggle icon visibility */
@@ -847,9 +853,6 @@
   @media (max-width: 760px) {
     .subtitle {
       font-size: 0.68rem;
-    }
-    .status-pill--metric {
-      display: none;
     }
     .bottom-dock {
       grid-template-columns: 1fr;

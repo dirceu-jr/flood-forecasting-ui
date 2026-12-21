@@ -3,6 +3,7 @@
  */
 
 import { getCellTimeSeries } from "./api.js";
+import { formatShortDate } from "./dates.js";
 
 function fmtFlow(value) {
   if (value == null || Number.isNaN(value)) return "—";
@@ -135,7 +136,9 @@ export class CellDrawerController {
         const idx = series.findIndex((s) => s.day === d);
         if (idx < 0) return "";
         const x = pad.left + (series.length === 1 ? plotW / 2 : (idx / (series.length - 1)) * plotW);
-        return `<text x="${x.toFixed(1)}" y="${height - 5}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.65">D${d}</text>`;
+        const label = series[idx].valid_date ? formatShortDate(series[idx].valid_date) : `D${d}`;
+        const anchor = d === 1 ? "start" : d === maxDay ? "end" : "middle";
+        return `<text x="${x.toFixed(1)}" y="${height - 5}" text-anchor="${anchor}" font-size="9" fill="currentColor" opacity="0.65">${label}</text>`;
       })
       .join("");
 

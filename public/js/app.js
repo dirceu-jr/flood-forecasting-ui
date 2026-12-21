@@ -3,6 +3,7 @@
  */
 
 import { getForecastMetadata, getForecastRisk, getWmsConfig } from "./api.js";
+import { formatForecastRunUtc } from "./dates.js";
 import { CellDrawerController } from "./drawer.js";
 import { FloodMapController } from "./map.js";
 import { TimelineController, syncSliderProgress } from "./timeline.js";
@@ -24,7 +25,6 @@ const state = {
 const els = {
   runDateText: document.getElementById("run-date-text"),
   runBadgeDot: document.querySelector("#run-badge .status-dot"),
-  activeCellsCount: document.getElementById("active-cells-count"),
   themeToggle: document.getElementById("theme-toggle"),
   toggleControls: document.getElementById("toggle-controls"),
   controlsBody: document.getElementById("controls-body"),
@@ -158,7 +158,6 @@ async function bootstrap() {
         resolution: state.activeResolution,
         minProb: state.minProb,
       });
-      els.activeCellsCount.textContent = data.total_cells.toLocaleString();
       mapCtrl.renderCells(data.cells, {
         returnPeriod: state.returnPeriod,
         resolution: state.activeResolution,
@@ -284,7 +283,7 @@ async function bootstrap() {
       els.h3ResSelect.appendChild(opt);
     }
 
-    els.runDateText.textContent = `GloFAS v${metadata.glofas_version} · Run ${metadata.forecast_date} 00Z`;
+    els.runDateText.textContent = `Data from ${formatForecastRunUtc(metadata.forecast_date)}`;
     timelineCtrl.init(metadata);
     await refreshRiskLayer();
   } catch (err) {
