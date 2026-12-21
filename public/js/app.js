@@ -160,13 +160,19 @@ async function bootstrap() {
     }
   }
 
-  // Controls event listeners
+  // Controls event listeners (collapsed by default on mobile viewports)
+  const setControlsExpanded = (expanded) => {
+    els.toggleControls.setAttribute("aria-expanded", String(expanded));
+    els.toggleControls.setAttribute("aria-label", expanded ? "Collapse controls" : "Expand controls");
+    els.controlsBody.hidden = !expanded;
+    els.toggleControls.firstElementChild.textContent = expanded ? "−" : "+";
+  };
+
+  setControlsExpanded(!window.matchMedia("(max-width: 760px)").matches);
+
   els.toggleControls.addEventListener("click", () => {
     const expanded = els.toggleControls.getAttribute("aria-expanded") === "true";
-    els.toggleControls.setAttribute("aria-expanded", String(!expanded));
-    els.toggleControls.setAttribute("aria-label", expanded ? "Expand controls" : "Collapse controls");
-    els.controlsBody.hidden = expanded;
-    els.toggleControls.firstElementChild.textContent = expanded ? "+" : "−";
+    setControlsExpanded(!expanded);
   });
 
   els.layerH3.addEventListener("change", () => {

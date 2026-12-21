@@ -251,6 +251,10 @@
     overflow-y: auto;
   }
 
+  .controls-panel:has(#controls-body[hidden]) {
+    inline-size: auto;
+  }
+
   .controls-panel:has(#controls-body[hidden]) .panel-header {
     border-block-end: 0;
   }
