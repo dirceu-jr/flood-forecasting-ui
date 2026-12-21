@@ -53,15 +53,11 @@ export class FloodMapController {
     this.map = L.map(containerId, {
       center: [-15.5, -58.5],
       zoom: 4,
-      minZoom: 3,
+      minZoom: 2,
       maxZoom: 12,
       zoomControl: false,
       preferCanvas: true,
-      maxBounds: [
-        [-62, -94],
-        [20, -24],
-      ],
-      maxBoundsViscosity: 0.7,
+      worldCopyJump: true,
     });
 
     L.control.zoom({ position: "topright" }).addTo(this.map);
