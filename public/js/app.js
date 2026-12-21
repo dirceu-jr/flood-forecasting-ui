@@ -36,7 +36,7 @@ const els = {
   minProbSlider: document.getElementById("min-prob-slider"),
   minProbValue: document.getElementById("min-prob-value"),
   h3ResSelect: document.getElementById("h3-res-select"),
-  basinSelect: document.getElementById("basin-select"),
+  basemapSelect: document.getElementById("basemap-select"),
   statusToast: document.getElementById("status-toast"),
 };
 
@@ -130,6 +130,15 @@ async function bootstrap() {
     },
   });
 
+  // Restore persisted basemap preference (default: CARTO Voyager with cities & roads)
+  try {
+    const savedBasemap = localStorage.getItem("basemap");
+    if (savedBasemap && els.basemapSelect.querySelector(`option[value="${savedBasemap}"]`)) {
+      els.basemapSelect.value = savedBasemap;
+    }
+  } catch (_) {}
+  mapCtrl.setBasemap(els.basemapSelect.value);
+
   setupThemeToggle(mapCtrl);
 
   const timelineCtrl = new TimelineController({
@@ -221,11 +230,12 @@ async function bootstrap() {
     refreshRiskLayer();
   });
 
-  els.basinSelect.addEventListener("change", () => {
-    const basin = state.metadata?.basins?.find((b) => b.id === els.basinSelect.value);
-    if (basin) {
-      mapCtrl.flyToBasin(basin.lat, basin.lon, basin.zoom);
-    }
+  els.basemapSelect.addEventListener("change", () => {
+    const basemapId = els.basemapSelect.value;
+    mapCtrl.setBasemap(basemapId);
+    try {
+      localStorage.setItem("basemap", basemapId);
+    } catch (_) {}
   });
 
   // Load WMS config & GloFAS v5.0 forecast metadata
@@ -272,15 +282,6 @@ async function bootstrap() {
         opt.selected = true;
       }
       els.h3ResSelect.appendChild(opt);
-    }
-
-    // Populate South America river basins
-    els.basinSelect.innerHTML = "";
-    for (const basin of metadata.basins) {
-      const opt = document.createElement("option");
-      opt.value = basin.id;
-      opt.textContent = basin.name;
-      els.basinSelect.appendChild(opt);
     }
 
     els.runDateText.textContent = `GloFAS v${metadata.glofas_version} · Run ${metadata.forecast_date} 00Z`;

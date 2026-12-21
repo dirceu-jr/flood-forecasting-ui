@@ -7,14 +7,91 @@
 
 import { GeographicFloodZoneLayer } from "./floodZoneLayer.js";
 
+const CARTO_KEY_QS = "?key=cb1_28w3_1_91e338b49cc6497d9db8b8f6";
+
 const BASEMAPS = {
-  dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_28w3_1_91e338b49cc6497d9db8b8f6",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  voyager: {
+    layers: [
+      {
+        url: `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png${CARTO_KEY_QS}`,
+        options: {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+          subdomains: "abcd",
+          maxZoom: 20,
+        },
+      },
+    ],
+    dark: false,
   },
-  light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_28w3_1_91e338b49cc6497d9db8b8f6",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  osm: {
+    layers: [
+      {
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        options: {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+        },
+      },
+    ],
+    dark: false,
+  },
+  topo: {
+    layers: [
+      {
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+        options: {
+          attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, USGS, FAO, NOAA",
+          maxZoom: 19,
+        },
+      },
+    ],
+    dark: false,
+  },
+  satellite: {
+    layers: [
+      {
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        options: {
+          attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+          maxZoom: 19,
+        },
+      },
+      {
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        options: {
+          attribution: "",
+          maxZoom: 19,
+          opacity: 0.9,
+        },
+      },
+    ],
+    dark: true,
+  },
+  carto_light: {
+    layers: [
+      {
+        url: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png${CARTO_KEY_QS}`,
+        options: {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+          subdomains: "abcd",
+          maxZoom: 19,
+        },
+      },
+    ],
+    dark: false,
+  },
+  carto_dark: {
+    layers: [
+      {
+        url: `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png${CARTO_KEY_QS}`,
+        options: {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+          subdomains: "abcd",
+          maxZoom: 19,
+        },
+      },
+    ],
+    dark: true,
   },
 };
 
@@ -49,6 +126,8 @@ export class FloodMapController {
     this.currentResolution = 4;
     this.currentReturnPeriod = "composite";
     this.isDark = false;
+    this.basemapId = "voyager";
+    this.basemapLayers = [];
 
     this.map = L.map(containerId, {
       center: [-15.5, -58.5],
@@ -66,7 +145,6 @@ export class FloodMapController {
 
     L.control.zoom({ position: "topright" }).addTo(this.map);
 
-    this.basemapLayer = null;
     this.canvasRenderer = L.canvas({ padding: 0.4 });
     this.h3LayerGroup = L.layerGroup().addTo(this.map);
     this.floodZoneLayer = new GeographicFloodZoneLayer();
@@ -92,17 +170,39 @@ export class FloodMapController {
 
   setBasemapTheme(isDark) {
     this.isDark = Boolean(isDark);
-    const spec = this.isDark ? BASEMAPS.dark : BASEMAPS.light;
-    if (this.basemapLayer) {
-      this.map.removeLayer(this.basemapLayer);
+    this._applyBasemap();
+  }
+
+  setBasemap(basemapId) {
+    this.basemapId = basemapId || "voyager";
+    this._applyBasemap();
+  }
+
+  _applyBasemap() {
+    for (const layer of this.basemapLayers) {
+      this.map.removeLayer(layer);
     }
-    this.basemapLayer = L.tileLayer(spec.url, {
-      attribution: spec.attribution,
-      subdomains: "abcd",
-      maxZoom: 19,
-    }).addTo(this.map);
-    this.basemapLayer.bringToBack();
-    this.floodZoneLayer.setTheme(this.isDark);
+    this.basemapLayers = [];
+
+    const resolvedKey =
+      this.basemapId === "carto_auto"
+        ? this.isDark
+          ? "carto_dark"
+          : "carto_light"
+        : this.basemapId;
+    const spec = BASEMAPS[resolvedKey] || BASEMAPS.voyager;
+
+    for (const def of spec.layers) {
+      const tileLayer = L.tileLayer(def.url, def.options).addTo(this.map);
+      this.basemapLayers.push(tileLayer);
+    }
+    // Keep base tiles behind vector & flood overlays (preserving order for multi-layer satellite+labels)
+    for (let i = this.basemapLayers.length - 1; i >= 0; i--) {
+      this.basemapLayers[i].bringToBack();
+    }
+
+    // Match Flood Zone canvas blend mode to whether the active basemap is dark or light
+    this.floodZoneLayer.setTheme(spec.dark);
   }
 
   setWmsConfig(config) {
