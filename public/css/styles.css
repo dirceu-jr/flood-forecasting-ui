@@ -251,6 +251,10 @@
     overflow-y: auto;
   }
 
+  .controls-panel:has(#controls-body[hidden]) .panel-header {
+    border-block-end: 0;
+  }
+
   .collapse-btn {
     inline-size: 26px;
     block-size: 26px;
@@ -827,12 +831,34 @@
       display: none;
     }
     .legend-panel {
+      inset-block-end: 9.2rem;
+      inset-inline-start: 0.85rem;
+      inline-size: auto;
+      max-inline-size: calc(100vw - 1.7rem);
+      padding: 0.45rem 0.65rem;
+    }
+    .legend-panel h3 {
+      margin-block-end: 0.3rem;
+      font-size: 0.66rem;
+    }
+    .legend-list {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.3rem 0.65rem;
+      font-size: 0.72rem;
+    }
+    .legend-detail,
+    .legend-panel .attribution-note {
       display: none;
     }
   }
 }
 
 @layer utilities {
+  [hidden] {
+    display: none;
+  }
+
   .sr-only {
     position: absolute;
     inline-size: 1px;

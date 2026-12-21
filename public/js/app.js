@@ -164,6 +164,7 @@ async function bootstrap() {
   els.toggleControls.addEventListener("click", () => {
     const expanded = els.toggleControls.getAttribute("aria-expanded") === "true";
     els.toggleControls.setAttribute("aria-expanded", String(!expanded));
+    els.toggleControls.setAttribute("aria-label", expanded ? "Expand controls" : "Collapse controls");
     els.controlsBody.hidden = expanded;
     els.toggleControls.firstElementChild.textContent = expanded ? "+" : "−";
   });
