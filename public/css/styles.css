@@ -322,6 +322,11 @@
     letter-spacing: 0.04em;
   }
 
+  .control-group legend {
+    padding: 0;
+    margin-block-end: 0.4rem;
+  }
+
   .label-row {
     display: flex;
     align-items: center;
