@@ -60,6 +60,10 @@ export class FloodMapController {
       worldCopyJump: true,
     });
 
+    this.map.attributionControl.setPrefix(
+      '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
+    );
+
     L.control.zoom({ position: "topright" }).addTo(this.map);
 
     this.basemapLayer = null;
