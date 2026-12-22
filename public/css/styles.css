@@ -4,13 +4,6 @@
   :root {
     color-scheme: light dark;
 
-    &:has(> head > meta[name="color-scheme"][content="dark"]) {
-      color-scheme: dark;
-    }
-    &:has(> head > meta[name="color-scheme"][content="light"]) {
-      color-scheme: light;
-    }
-
     --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -24,7 +17,12 @@
     --text-secondary: light-dark(#475569, #94a3b8);
     --accent: light-dark(#0284c7, #38bdf8);
     --accent-strong: light-dark(#0369a1, #0ea5e9);
-    --shadow-panel: light-dark(0 10px 30px rgb(15 23 42 / 0.12), 0 12px 32px rgb(0 0 0 / 0.45));
+    --shadow-color: light-dark(rgb(15 23 42 / 0.12), rgb(0 0 0 / 0.45));
+    --shadow-panel: 0 10px 30px var(--shadow-color);
+    --slider-track: light-dark(#cbd5e1, #334155);
+    --disclaimer-border: light-dark(rgb(217 119 6 / 0.35), rgb(251 191 36 / 0.35));
+    --disclaimer-bg: light-dark(#fef3c7, rgb(245 158 11 / 0.14));
+    --disclaimer-text: light-dark(#78350f, #fde68a);
 
     /* Flood severity palette (accessible high contrast over both light and dark basemaps) */
     --risk-advisory: #06b6d4;
@@ -36,6 +34,70 @@
     --radius-sm: 8px;
     --radius-pill: 999px;
     --topbar-height: 58px;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Fallback for browsers without CSS light-dark() (Chrome < 123, Firefox < 120, Safari < 17.5) */
+  @supports not (color: light-dark(black, white)) {
+    :root {
+      --bg-canvas: #e9eef5;
+      --surface-panel: rgb(255 255 255 / 0.88);
+      --surface-elevated: rgb(241 245 249 / 0.95);
+      --surface-hover: rgb(226 232 240 / 0.9);
+      --border-subtle: rgb(15 23 42 / 0.12);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --accent: #0284c7;
+      --accent-strong: #0369a1;
+      --shadow-color: rgb(15 23 42 / 0.12);
+      --slider-track: #cbd5e1;
+      --disclaimer-border: rgb(217 119 6 / 0.35);
+      --disclaimer-bg: #fef3c7;
+      --disclaimer-text: #78350f;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+        --bg-canvas: #0b1220;
+        --surface-panel: rgb(15 23 42 / 0.86);
+        --surface-elevated: rgb(30 41 59 / 0.92);
+        --surface-hover: rgb(51 65 85 / 0.85);
+        --border-subtle: rgb(148 163 184 / 0.2);
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --accent: #38bdf8;
+        --accent-strong: #0ea5e9;
+        --shadow-color: rgb(0 0 0 / 0.45);
+        --slider-track: #334155;
+        --disclaimer-border: rgb(251 191 36 / 0.35);
+        --disclaimer-bg: rgb(245 158 11 / 0.14);
+        --disclaimer-text: #fde68a;
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      --bg-canvas: #0b1220;
+      --surface-panel: rgb(15 23 42 / 0.86);
+      --surface-elevated: rgb(30 41 59 / 0.92);
+      --surface-hover: rgb(51 65 85 / 0.85);
+      --border-subtle: rgb(148 163 184 / 0.2);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --shadow-color: rgb(0 0 0 / 0.45);
+      --slider-track: #334155;
+      --disclaimer-border: rgb(251 191 36 / 0.35);
+      --disclaimer-bg: rgb(245 158 11 / 0.14);
+      --disclaimer-text: #fde68a;
+    }
   }
 }
 
@@ -368,6 +430,7 @@
 
   .toggle-chip:has(:checked) {
     border-color: var(--accent);
+    background: var(--surface-hover);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-elevated));
   }
 
@@ -452,7 +515,7 @@
     --slider-thumb-size: 1.05rem;
     --slider-track-radius: 999px;
     --slider-thumb-radius: 50%;
-    --slider-track-color: light-dark(#cbd5e1, #334155);
+    --slider-track-color: var(--slider-track);
     --slider-fill-color: var(--accent);
     --slider-thumb-color: var(--accent);
     --slider-direction: to right;
@@ -958,9 +1021,9 @@
   .info-disclaimer {
     padding: 0.65rem 0.85rem;
     border-radius: var(--radius-sm);
-    border: 1px solid light-dark(rgb(217 119 6 / 0.35), rgb(251 191 36 / 0.35));
-    background: light-dark(#fef3c7, rgb(245 158 11 / 0.14));
-    color: light-dark(#78350f, #fde68a);
+    border: 1px solid var(--disclaimer-border);
+    background: var(--disclaimer-bg);
+    color: var(--disclaimer-text);
     font-size: 0.78rem;
     font-weight: 500;
     line-height: 1.45;
