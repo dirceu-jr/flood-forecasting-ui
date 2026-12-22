@@ -11,12 +11,11 @@
  *   7. Application Bootstrap & UI Controls
  */
 
-"use strict";
+import { cellToBoundary } from "https://cdnjs.cloudflare.com/ajax/libs/h3-js/4.5.0/h3-js.es.min.js";
 
-(() => {
-  /* =========================================================================
-   * 1. API Client & In-Memory Cache
-   * ========================================================================= */
+/* =========================================================================
+ * 1. API Client & In-Memory Cache
+ * ========================================================================= */
 
   const API_BASE = "/api/v1";
   const riskCache = new Map();
@@ -591,12 +590,12 @@
       this.h3LayerGroup.clearLayers();
       this.hexPolygons.clear();
 
-      if (!window.h3 || !this.currentCells.length) {
+      if (!this.currentCells.length) {
         return;
       }
 
       for (const cell of this.currentCells) {
-        const boundary = window.h3.cellToBoundary(cell.h3);
+        const boundary = cellToBoundary(cell.h3);
         const metric = metricForReturnPeriod(cell, this.currentReturnPeriod);
         const color = SEVERITY_COLORS[cell.severity] || SEVERITY_COLORS.advisory;
         const fillOpacity = Math.min(0.84, Math.max(0.24, 0.22 + (metric / 100) * 0.62));
@@ -1388,4 +1387,3 @@
   } else {
     bootstrap();
   }
-})();
