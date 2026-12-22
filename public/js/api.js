@@ -37,7 +37,7 @@ export async function getForecastRisk({ day, window, returnPeriod, resolution, m
   }
   params.set("return_period", returnPeriod || "composite");
   params.set("resolution", String(resolution || 4));
-  params.set("min_prob", String(minProb ?? 10));
+  params.set("min_prob", String(minProb != null ? minProb : 10));
 
   const cacheKey = params.toString();
   if (riskCache.has(cacheKey)) {

@@ -40,8 +40,8 @@ const utcDateTimeFmt = new Intl.DateTimeFormat(undefined, {
 
 function toUtcCalendarDate(isoDate) {
   if (!isoDate || typeof isoDate !== "string") return null;
-  if (typeof globalThis.Temporal !== "undefined") {
-    const plain = globalThis.Temporal.PlainDate.from(isoDate.slice(0, 10));
+  if (typeof Temporal !== "undefined" && Temporal && Temporal.PlainDate) {
+    const plain = Temporal.PlainDate.from(isoDate.slice(0, 10));
     return new Date(plain.toZonedDateTime("UTC").epochMilliseconds);
   }
   const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);

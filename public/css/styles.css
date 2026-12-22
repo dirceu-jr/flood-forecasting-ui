@@ -1,107 +1,104 @@
-@layer base, theme, layout, components, utilities;
+/* ===== Theme & Design Tokens ===== */
+:root {
+  color-scheme: light dark;
 
-@layer theme {
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Surface & text tokens via modern light-dark() */
+  --bg-canvas: light-dark(#e9eef5, #0b1220);
+  --surface-panel: light-dark(rgb(255 255 255 / 0.88), rgb(15 23 42 / 0.86));
+  --surface-elevated: light-dark(rgb(241 245 249 / 0.95), rgb(30 41 59 / 0.92));
+  --surface-hover: light-dark(rgb(226 232 240 / 0.9), rgb(51 65 85 / 0.85));
+  --border-subtle: light-dark(rgb(15 23 42 / 0.12), rgb(148 163 184 / 0.2));
+  --text-primary: light-dark(#0f172a, #f1f5f9);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --accent: light-dark(#0284c7, #38bdf8);
+  --accent-strong: light-dark(#0369a1, #0ea5e9);
+  --shadow-color: light-dark(rgb(15 23 42 / 0.12), rgb(0 0 0 / 0.45));
+  --shadow-panel: 0 10px 30px var(--shadow-color);
+  --slider-track: light-dark(#cbd5e1, #334155);
+  --disclaimer-border: light-dark(rgb(217 119 6 / 0.35), rgb(251 191 36 / 0.35));
+  --disclaimer-bg: light-dark(#fef3c7, rgb(245 158 11 / 0.14));
+  --disclaimer-text: light-dark(#78350f, #fde68a);
+
+  /* Flood severity palette (accessible high contrast over both light and dark basemaps) */
+  --risk-advisory: #06b6d4;
+  --risk-moderate: #f59e0b;
+  --risk-high: #f97316;
+  --risk-severe: #e11d48;
+
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+  --topbar-height: 58px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Fallback for browsers without CSS light-dark() (Chrome < 123, Firefox < 120, Safari < 17.5) */
+@supports not (color: light-dark(black, white)) {
   :root {
-    color-scheme: light dark;
-
-    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-    /* Surface & text tokens via modern light-dark() */
-    --bg-canvas: light-dark(#e9eef5, #0b1220);
-    --surface-panel: light-dark(rgb(255 255 255 / 0.88), rgb(15 23 42 / 0.86));
-    --surface-elevated: light-dark(rgb(241 245 249 / 0.95), rgb(30 41 59 / 0.92));
-    --surface-hover: light-dark(rgb(226 232 240 / 0.9), rgb(51 65 85 / 0.85));
-    --border-subtle: light-dark(rgb(15 23 42 / 0.12), rgb(148 163 184 / 0.2));
-    --text-primary: light-dark(#0f172a, #f1f5f9);
-    --text-secondary: light-dark(#475569, #94a3b8);
-    --accent: light-dark(#0284c7, #38bdf8);
-    --accent-strong: light-dark(#0369a1, #0ea5e9);
-    --shadow-color: light-dark(rgb(15 23 42 / 0.12), rgb(0 0 0 / 0.45));
-    --shadow-panel: 0 10px 30px var(--shadow-color);
-    --slider-track: light-dark(#cbd5e1, #334155);
-    --disclaimer-border: light-dark(rgb(217 119 6 / 0.35), rgb(251 191 36 / 0.35));
-    --disclaimer-bg: light-dark(#fef3c7, rgb(245 158 11 / 0.14));
-    --disclaimer-text: light-dark(#78350f, #fde68a);
-
-    /* Flood severity palette (accessible high contrast over both light and dark basemaps) */
-    --risk-advisory: #06b6d4;
-    --risk-moderate: #f59e0b;
-    --risk-high: #f97316;
-    --risk-severe: #e11d48;
-
-    --radius-md: 12px;
-    --radius-sm: 8px;
-    --radius-pill: 999px;
-    --topbar-height: 58px;
+    --bg-canvas: #e9eef5;
+    --surface-panel: rgba(255, 255, 255, 0.88);
+    --surface-elevated: rgba(241, 245, 249, 0.95);
+    --surface-hover: rgba(226, 232, 240, 0.9);
+    --border-subtle: rgba(15, 23, 42, 0.12);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --accent: #0284c7;
+    --accent-strong: #0369a1;
+    --shadow-color: rgba(15, 23, 42, 0.12);
+    --slider-track: #cbd5e1;
+    --disclaimer-border: rgba(217, 119, 6, 0.35);
+    --disclaimer-bg: #fef3c7;
+    --disclaimer-text: #78350f;
   }
 
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-    color-scheme: dark;
-  }
-
-  :root:has(> head > meta[name="color-scheme"][content="light"]) {
-    color-scheme: light;
-  }
-
-  /* Fallback for browsers without CSS light-dark() (Chrome < 123, Firefox < 120, Safari < 17.5) */
-  @supports not (color: light-dark(black, white)) {
-    :root {
-      --bg-canvas: #e9eef5;
-      --surface-panel: rgb(255 255 255 / 0.88);
-      --surface-elevated: rgb(241 245 249 / 0.95);
-      --surface-hover: rgb(226 232 240 / 0.9);
-      --border-subtle: rgb(15 23 42 / 0.12);
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --accent: #0284c7;
-      --accent-strong: #0369a1;
-      --shadow-color: rgb(15 23 42 / 0.12);
-      --slider-track: #cbd5e1;
-      --disclaimer-border: rgb(217 119 6 / 0.35);
-      --disclaimer-bg: #fef3c7;
-      --disclaimer-text: #78350f;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-        --bg-canvas: #0b1220;
-        --surface-panel: rgb(15 23 42 / 0.86);
-        --surface-elevated: rgb(30 41 59 / 0.92);
-        --surface-hover: rgb(51 65 85 / 0.85);
-        --border-subtle: rgb(148 163 184 / 0.2);
-        --text-primary: #f1f5f9;
-        --text-secondary: #94a3b8;
-        --accent: #38bdf8;
-        --accent-strong: #0ea5e9;
-        --shadow-color: rgb(0 0 0 / 0.45);
-        --slider-track: #334155;
-        --disclaimer-border: rgb(251 191 36 / 0.35);
-        --disclaimer-bg: rgb(245 158 11 / 0.14);
-        --disclaimer-text: #fde68a;
-      }
-    }
-
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
       --bg-canvas: #0b1220;
-      --surface-panel: rgb(15 23 42 / 0.86);
-      --surface-elevated: rgb(30 41 59 / 0.92);
-      --surface-hover: rgb(51 65 85 / 0.85);
-      --border-subtle: rgb(148 163 184 / 0.2);
+      --surface-panel: rgba(15, 23, 42, 0.86);
+      --surface-elevated: rgba(30, 41, 59, 0.92);
+      --surface-hover: rgba(51, 65, 85, 0.85);
+      --border-subtle: rgba(148, 163, 184, 0.2);
       --text-primary: #f1f5f9;
       --text-secondary: #94a3b8;
       --accent: #38bdf8;
       --accent-strong: #0ea5e9;
-      --shadow-color: rgb(0 0 0 / 0.45);
+      --shadow-color: rgba(0, 0, 0, 0.45);
       --slider-track: #334155;
-      --disclaimer-border: rgb(251 191 36 / 0.35);
-      --disclaimer-bg: rgb(245 158 11 / 0.14);
+      --disclaimer-border: rgba(251, 191, 36, 0.35);
+      --disclaimer-bg: rgba(245, 158, 11, 0.14);
       --disclaimer-text: #fde68a;
     }
   }
+
+  :root[data-theme="dark"] {
+    --bg-canvas: #0b1220;
+    --surface-panel: rgba(15, 23, 42, 0.86);
+    --surface-elevated: rgba(30, 41, 59, 0.92);
+    --surface-hover: rgba(51, 65, 85, 0.85);
+    --border-subtle: rgba(148, 163, 184, 0.2);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --shadow-color: rgba(0, 0, 0, 0.45);
+    --slider-track: #334155;
+    --disclaimer-border: rgba(251, 191, 36, 0.35);
+    --disclaimer-bg: rgba(245, 158, 11, 0.14);
+    --disclaimer-text: #fde68a;
+  }
 }
 
-@layer base {
+/* ===== Base ===== */
   html,
   body {
     margin: 0;
@@ -143,9 +140,8 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-}
 
-@layer layout {
+/* ===== Layout ===== */
   body {
     display: grid;
     grid-template-rows: var(--topbar-height) 1fr;
@@ -166,9 +162,8 @@
     background: var(--bg-canvas);
     z-index: 1;
   }
-}
 
-@layer components {
+/* ===== Components ===== */
   /* Top Header Bar */
   .topbar {
     display: flex;
@@ -289,18 +284,18 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .icon-sun {
+    :root:not([data-theme="light"]) .icon-sun {
       display: block;
     }
-    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .icon-moon {
+    :root:not([data-theme="light"]) .icon-moon {
       display: none;
     }
   }
 
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) .icon-sun {
+  :root[data-theme="dark"] .icon-sun {
     display: block;
   }
-  :root:has(> head > meta[name="color-scheme"][content="dark"]) .icon-moon {
+  :root[data-theme="dark"] .icon-moon {
     display: none;
   }
 
@@ -339,11 +334,11 @@
     overflow-y: auto;
   }
 
-  .controls-panel:has(#controls-body[hidden]) {
+  .controls-panel.is-collapsed {
     inline-size: auto;
   }
 
-  .controls-panel:has(#controls-body[hidden]) .panel-header {
+  .controls-panel.is-collapsed .panel-header {
     border-block-end: 0;
   }
 
@@ -428,7 +423,7 @@
     grid-column: 1 / -1;
   }
 
-  .toggle-chip:has(:checked) {
+  .toggle-chip.is-checked {
     border-color: var(--accent);
     background: var(--surface-hover);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-elevated));
@@ -482,7 +477,7 @@
     cursor: pointer;
   }
 
-  .segmented label:has(:checked) {
+  .segmented label.is-checked {
     background: var(--accent);
     color: #fff;
   }
@@ -914,6 +909,7 @@
   /* About / Info Native Modal Dialog */
   .info-dialog {
     inline-size: min(560px, calc(100vw - 2rem));
+    max-block-size: min(85vh, 680px);
     max-block-size: min(85svh, 680px);
     padding: 0;
     border: 1px solid var(--border-subtle);
@@ -928,6 +924,25 @@
   .info-dialog[open] {
     display: flex;
     flex-direction: column;
+  }
+
+  .info-dialog.is-fallback-open {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    z-index: 1001;
+  }
+
+  .dialog-backdrop-fallback {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(2, 6, 23, 0.58);
+    z-index: 1000;
   }
 
   .info-dialog:modal {
@@ -1090,22 +1105,20 @@
       display: none;
     }
   }
+
+/* ===== Utilities ===== */
+[hidden] {
+  display: none !important;
 }
 
-@layer utilities {
-  [hidden] {
-    display: none;
-  }
-
-  .sr-only {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

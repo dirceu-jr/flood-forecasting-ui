@@ -28,6 +28,7 @@ const els = {
   infoOpen: document.getElementById("info-open"),
   infoDialog: document.getElementById("info-dialog"),
   themeToggle: document.getElementById("theme-toggle"),
+  controlsPanel: document.querySelector(".controls-panel"),
   toggleControls: document.getElementById("toggle-controls"),
   controlsBody: document.getElementById("controls-body"),
   layerH3: document.getElementById("layer-h3"),
@@ -43,10 +44,22 @@ const els = {
 };
 
 function isDarkSchemeActive() {
-  const metaContent = document.querySelector('meta[name="color-scheme"]')?.content;
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const metaContent = meta ? meta.content : "";
   if (metaContent === "dark") return true;
   if (metaContent === "light") return false;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function syncThemeAttributes(scheme) {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (scheme === "light" || scheme === "dark") {
+    if (meta) meta.content = scheme;
+    document.documentElement.setAttribute("data-theme", scheme);
+  } else {
+    if (meta) meta.content = "light dark";
+    document.documentElement.removeAttribute("data-theme");
+  }
 }
 
 function showToast(message, autoHideMs = 0) {
@@ -66,7 +79,6 @@ function hideToast() {
 }
 
 function setupThemeToggle(mapCtrl) {
-  const meta = document.querySelector('meta[name="color-scheme"]');
   const sysDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
   const applyBasemap = () => {
@@ -78,29 +90,33 @@ function setupThemeToggle(mapCtrl) {
     const target = currentlyDark ? "light" : "dark";
     const systemScheme = sysDarkQuery.matches ? "dark" : "light";
 
-    // Two-state override model (Modern Web Guidance): revert to system if target matches OS
+    // Two-state override model: revert to system if target matches OS
     try {
       if (target === systemScheme) {
         localStorage.removeItem("color-scheme");
-        meta.content = "light dark";
+        syncThemeAttributes(null);
       } else {
         localStorage.setItem("color-scheme", target);
-        meta.content = target;
+        syncThemeAttributes(target);
       }
     } catch (_) {
-      meta.content = target;
+      syncThemeAttributes(target);
     }
     applyBasemap();
   });
 
   window.addEventListener("storage", (e) => {
     if (e.key === "color-scheme") {
-      meta.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+      syncThemeAttributes(e.newValue === "light" || e.newValue === "dark" ? e.newValue : null);
       applyBasemap();
     }
   });
 
-  sysDarkQuery.addEventListener("change", applyBasemap);
+  if (typeof sysDarkQuery.addEventListener === "function") {
+    sysDarkQuery.addEventListener("change", applyBasemap);
+  } else if (typeof sysDarkQuery.addListener === "function") {
+    sysDarkQuery.addListener(applyBasemap);
+  }
   applyBasemap();
 }
 
@@ -108,28 +124,79 @@ function setupInfoDialog() {
   const { infoOpen, infoDialog } = els;
   if (!infoOpen || !infoDialog) return;
 
-  infoOpen.addEventListener("click", () => {
-    if (!infoDialog.open) {
-      infoDialog.showModal();
+  const hasNativeDialog =
+    typeof HTMLDialogElement !== "undefined" && typeof infoDialog.showModal === "function";
+
+  if (hasNativeDialog) {
+    infoOpen.addEventListener("click", () => {
+      if (!infoDialog.open) {
+        infoDialog.showModal();
+      }
+    });
+
+    // Light-dismiss fallback for browsers without native <dialog closedby="any"> (e.g., Safari)
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutside = (e) => {
+        const r = infoDialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      infoDialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = isOutside(e);
+      });
+      infoDialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e)) {
+          infoDialog.close();
+        }
+        pressedOutside = false;
+      });
+    }
+    return;
+  }
+
+  // Fallback modal behavior for older browsers without <dialog>.showModal() (Safari < 15.4, Firefox < 98)
+  const backdrop = document.createElement("div");
+  backdrop.className = "dialog-backdrop-fallback";
+  backdrop.hidden = true;
+  document.body.appendChild(backdrop);
+
+  const openFallback = () => {
+    infoDialog.setAttribute("open", "");
+    infoDialog.classList.add("is-fallback-open");
+    backdrop.hidden = false;
+    const closeBtn = infoDialog.querySelector("button");
+    if (closeBtn) closeBtn.focus();
+  };
+
+  const closeFallback = () => {
+    infoDialog.removeAttribute("open");
+    infoDialog.classList.remove("is-fallback-open");
+    backdrop.hidden = true;
+    infoOpen.focus();
+  };
+
+  infoOpen.addEventListener("click", openFallback);
+  backdrop.addEventListener("click", closeFallback);
+  const closeForm = infoDialog.querySelector('form[method="dialog"]');
+  if (closeForm) {
+    closeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      closeFallback();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && infoDialog.classList.contains("is-fallback-open")) {
+      closeFallback();
     }
   });
+}
 
-  // Light-dismiss fallback for browsers without native <dialog closedby="any"> (e.g., Safari)
-  if (!("closedBy" in HTMLDialogElement.prototype)) {
-    const isOutside = (e) => {
-      const r = infoDialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    infoDialog.addEventListener("pointerdown", (e) => {
-      pressedOutside = isOutside(e);
-    });
-    infoDialog.addEventListener("pointerup", (e) => {
-      if (pressedOutside && isOutside(e)) {
-        infoDialog.close();
-      }
-      pressedOutside = false;
-    });
+function syncCheckedClasses() {
+  for (const label of document.querySelectorAll(".toggle-chip, .segmented label")) {
+    const input = label.querySelector("input");
+    if (input) {
+      label.classList.toggle("is-checked", Boolean(input.checked));
+    }
   }
 }
 
@@ -139,7 +206,7 @@ async function bootstrap() {
   });
 
   const resolveEffectiveResolution = (zoom) => {
-    const avail = state.metadata?.available_resolutions || [4];
+    const avail = (state.metadata && state.metadata.available_resolutions) || [4];
     if (state.resolutionMode !== "auto") {
       return Number(state.resolutionMode);
     }
@@ -205,10 +272,14 @@ async function bootstrap() {
     els.toggleControls.setAttribute("aria-expanded", String(expanded));
     els.toggleControls.setAttribute("aria-label", expanded ? "Collapse controls" : "Expand controls");
     els.controlsBody.hidden = !expanded;
+    if (els.controlsPanel) {
+      els.controlsPanel.classList.toggle("is-collapsed", !expanded);
+    }
     els.toggleControls.firstElementChild.textContent = expanded ? "−" : "+";
   };
 
   setControlsExpanded(!window.matchMedia("(max-width: 760px)").matches);
+  syncCheckedClasses();
 
   els.toggleControls.addEventListener("click", () => {
     const expanded = els.toggleControls.getAttribute("aria-expanded") === "true";
@@ -217,17 +288,20 @@ async function bootstrap() {
 
   els.layerH3.addEventListener("change", () => {
     state.showH3 = els.layerH3.checked;
+    syncCheckedClasses();
     mapCtrl.setLayerVisibility({ showH3: state.showH3 });
   });
 
   els.layerHeat.addEventListener("change", () => {
     state.showZones = els.layerHeat.checked;
+    syncCheckedClasses();
     mapCtrl.setLayerVisibility({ showZones: state.showZones });
   });
 
   els.layerWms.addEventListener("change", () => {
     state.showWms = els.layerWms.checked;
     els.wmsLayerRow.hidden = !state.showWms;
+    syncCheckedClasses();
     mapCtrl.setLayerVisibility({ showWms: state.showWms, wmsLayerId: state.wmsLayerId });
   });
 
@@ -240,6 +314,7 @@ async function bootstrap() {
     radio.addEventListener("change", () => {
       if (radio.checked) {
         state.returnPeriod = radio.value;
+        syncCheckedClasses();
         refreshRiskLayer();
       }
     });
