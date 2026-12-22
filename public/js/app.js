@@ -275,7 +275,6 @@ async function bootstrap() {
     if (els.controlsPanel) {
       els.controlsPanel.classList.toggle("is-collapsed", !expanded);
     }
-    els.toggleControls.firstElementChild.textContent = expanded ? "−" : "+";
   };
 
   setControlsExpanded(!window.matchMedia("(max-width: 760px)").matches);

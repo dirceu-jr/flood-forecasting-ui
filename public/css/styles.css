@@ -343,14 +343,28 @@
   }
 
   .collapse-btn {
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
     inline-size: 26px;
     block-size: 26px;
     border: 1px solid var(--border-subtle);
     border-radius: 6px;
     background: var(--surface-elevated);
     cursor: pointer;
-    font-weight: 700;
-    line-height: 1;
+    transition: background-color 0.15s ease;
+  }
+
+  .collapse-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  .collapse-btn svg {
+    display: block;
+  }
+
+  .collapse-btn[aria-expanded="true"] .collapse-icon-v {
+    display: none;
   }
 
   .controls-body {
@@ -1069,6 +1083,11 @@
   .leaflet-control-zoom {
     margin-top: 0.85rem !important;
     margin-right: 0.85rem !important;
+  }
+
+  .leaflet-bar a,
+  .leaflet-bar a:hover {
+    text-decoration: none;
   }
 
   @media (max-width: 1020px) {
