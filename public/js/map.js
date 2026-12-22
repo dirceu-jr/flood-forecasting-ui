@@ -185,11 +185,15 @@ export class FloodMapController {
     this.basemapLayers = [];
 
     const resolvedKey =
-      this.basemapId === "carto_auto"
+      this.basemapId === "voyager"
         ? this.isDark
           ? "carto_dark"
-          : "carto_light"
-        : this.basemapId;
+          : "voyager"
+        : this.basemapId === "carto_auto"
+          ? this.isDark
+            ? "carto_dark"
+            : "carto_light"
+          : this.basemapId;
     const spec = BASEMAPS[resolvedKey] || BASEMAPS.voyager;
 
     for (const def of spec.layers) {
