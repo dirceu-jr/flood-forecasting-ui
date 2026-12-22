@@ -8,6 +8,7 @@
   /* Surface & text tokens via modern light-dark() */
   --bg-canvas: light-dark(#e9eef5, #0b1220);
   --surface-panel: light-dark(rgb(255 255 255 / 0.88), rgb(15 23 42 / 0.86));
+  --surface-modal: light-dark(#ffffff, #0f172a);
   --surface-elevated: light-dark(rgb(241 245 249 / 0.95), rgb(30 41 59 / 0.92));
   --surface-hover: light-dark(rgb(226 232 240 / 0.9), rgb(51 65 85 / 0.85));
   --border-subtle: light-dark(rgb(15 23 42 / 0.12), rgb(148 163 184 / 0.2));
@@ -47,6 +48,7 @@
   :root {
     --bg-canvas: #e9eef5;
     --surface-panel: rgba(255, 255, 255, 0.88);
+    --surface-modal: #ffffff;
     --surface-elevated: rgba(241, 245, 249, 0.95);
     --surface-hover: rgba(226, 232, 240, 0.9);
     --border-subtle: rgba(15, 23, 42, 0.12);
@@ -65,6 +67,7 @@
     :root:not([data-theme="light"]) {
       --bg-canvas: #0b1220;
       --surface-panel: rgba(15, 23, 42, 0.86);
+      --surface-modal: #0f172a;
       --surface-elevated: rgba(30, 41, 59, 0.92);
       --surface-hover: rgba(51, 65, 85, 0.85);
       --border-subtle: rgba(148, 163, 184, 0.2);
@@ -83,6 +86,7 @@
   :root[data-theme="dark"] {
     --bg-canvas: #0b1220;
     --surface-panel: rgba(15, 23, 42, 0.86);
+    --surface-modal: #0f172a;
     --surface-elevated: rgba(30, 41, 59, 0.92);
     --surface-hover: rgba(51, 65, 85, 0.85);
     --border-subtle: rgba(148, 163, 184, 0.2);
@@ -992,10 +996,9 @@
     padding: 0;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    background: var(--surface-panel);
+    background: var(--surface-modal);
     color: var(--text-primary);
     box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(18px);
     overflow: hidden;
   }
 
