@@ -40,11 +40,18 @@
         <span class="status-dot" aria-hidden="true"></span>
         <span id="run-date-text" data-i18n="status.loading">Loading GloFAS v5.0…</span>
       </div>
-      <select id="lang-select" class="lang-select" data-i18n-aria="aria.language" aria-label="Language">
-        <option value="en">EN</option>
-        <option value="pt">PT</option>
-        <option value="es">ES</option>
-      </select>
+      <div class="lang-picker">
+        <svg class="lang-picker-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5"/>
+          <path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19Z"/>
+        </svg>
+        <span class="lang-picker-label" id="lang-label" aria-hidden="true">EN</span>
+        <select id="lang-select" class="lang-select" data-i18n-aria="aria.language" aria-label="Language">
+          <option value="en">English</option>
+          <option value="pt">Português</option>
+          <option value="es">Español</option>
+        </select>
+      </div>
       <button type="button" class="header-btn" id="info-open" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
           <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm-1-9h2v6h-2v-6Zm0-4h2v2h-2V7Z"/>

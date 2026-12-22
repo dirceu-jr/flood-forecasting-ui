@@ -1115,6 +1115,7 @@ const els = {
   runDateText: document.getElementById("run-date-text"),
   runBadgeDot: document.querySelector("#run-badge .status-dot"),
   langSelect: document.getElementById("lang-select"),
+  langLabel: document.getElementById("lang-label"),
   infoOpen: document.getElementById("info-open"),
   infoDialog: document.getElementById("info-dialog"),
   themeToggle: document.getElementById("theme-toggle"),
@@ -1329,6 +1330,9 @@ function renderResolutionOptions(resolveEffectiveResolution, mapCtrl) {
 function applyStaticTranslations() {
   document.documentElement.lang = HTML_LANG[currentLang] || "en";
   document.title = t("page.title");
+  if (els.langLabel) {
+    els.langLabel.textContent = currentLang.toUpperCase();
+  }
 
   for (const el of document.querySelectorAll("[data-i18n]")) {
     el.textContent = t(el.dataset.i18n);
