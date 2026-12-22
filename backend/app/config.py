@@ -82,16 +82,32 @@ class Settings:
     data_dir: Path
     glofas_version: str
     environment: str
+    cache_ttl_seconds: float = 600.0
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls, env: object | None = None) -> "Settings":
+        def _get(key: str, default: str) -> str:
+            if env is not None:
+                val = getattr(env, key, None)
+                if val is not None and str(val) != "":
+                    return str(val)
+            return os.environ.get(key, default)
+
         project_root = Path(__file__).resolve().parents[2]
-        raw_dir = os.environ.get("FORECAST_DATA_DIR", "data/processed")
+        raw_dir = _get("FORECAST_DATA_DIR", "data/processed")
         data_dir = Path(raw_dir)
         if not data_dir.is_absolute():
             data_dir = project_root / data_dir
+
+        raw_ttl = _get("CACHE_TTL_SECONDS", "600")
+        try:
+            cache_ttl = max(0.0, float(raw_ttl))
+        except ValueError:
+            cache_ttl = 600.0
+
         return cls(
             data_dir=data_dir,
-            glofas_version=os.environ.get("GLOFAS_VERSION", "5.0"),
-            environment=os.environ.get("ENVIRONMENT", "development"),
+            glofas_version=_get("GLOFAS_VERSION", "5.0"),
+            environment=_get("ENVIRONMENT", "development"),
+            cache_ttl_seconds=cache_ttl,
         )

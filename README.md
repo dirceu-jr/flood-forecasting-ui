@@ -12,17 +12,17 @@ Interactive flood-risk forecasting web application for **South America** powered
 - **Forecast Horizon Scrubber:** Step day-by-day from **Day 1 (Next 24h)** through **Day 15** (`+360h`), switch to GloFAS operational windows (**Next 24h**, **Days 1–3**, **Days 4–10**, **Days 11–15**), or animate flood-wave propagation with Play/Pause.
 - **Click-to-Inspect Cell Drawer:** Click any H3 hexagon to view river basin, ensemble median/peak river discharge (m³/s) vs. GloFAS v5.0 2y/5y/20y return-period thresholds, and a 15-day exceedance probability chart.
 - **Optimized GRIB2 Ingestion Pipeline:** Downloads native **zipped GRIB2** forecasts from EWDS (`cfgrib` + `eccodes` / `eccodeslib`), streams **one lead day at a time** (~150–250 MB peak RAM), and caches the static South America river-pixel → H3 lookup table alongside the GloFAS v5.0 thresholds.
-- **Python + FastAPI Backend (Cloudflare Workers Ready):** Runs locally with `uvicorn` and deploys to **Cloudflare Python Workers** (`workers.asgi`) with **Workers Static Assets** (`./public`) and **Cloudflare R2** storage.
+- **Zero-Dependency Python Worker (Cloudflare Workers Native):** Runs directly on Cloudflare's native `WorkerEntrypoint` interface using **pure Python stdlib** (no ASGI, FastAPI, or third-party runtime packages), with **Workers Static Assets** (`./public`) and **Cloudflare R2** storage.
 
 ## Project Layout
 
 ```text
-├── backend/app/            # FastAPI app, routes, storage abstraction, Cloudflare Worker ASGI entrypoint
-├── backend/tests/          # pytest + TestClient API tests
+├── backend/app/            # Pure Python stdlib API router, storage abstraction, Cloudflare WorkerEntrypoint & local dev server
+├── backend/tests/          # pytest API & WorkerEntrypoint tests
 ├── pipeline/               # EWDS GloFAS v5.0 GRIB2 downloader, streaming H3 aggregator, R2 uploader
-├── public/                 # Zero-build Vanilla JS + HTML + CSS Leaflet frontend
+├── public/                 # Zero-build Vanilla JS + HTML + CSS Leaflet frontend (with EN/PT/ES i18n)
 ├── data/                   # Local thresholds/H3-lookup cache & processed sparse H3 JSON snapshots
-├── wrangler.jsonc          # Cloudflare Workers (Python ASGI + Static Assets + Observability)
+├── wrangler.jsonc          # Cloudflare Workers (Pure Python stdlib WorkerEntrypoint + Static Assets + Observability)
 └── .github/workflows/      # Daily scheduled GloFAS v5.0 GRIB2 ingestion workflow (with threshold/H3 cache)
 ```
 
@@ -53,14 +53,13 @@ This script:
 2. Downloads the latest 51-member ECMWF IFS operational forecast from EWDS as **zipped native GRIB2** (`data_format: "grib"`, `download_format: "zip"`), decoded via self-contained `cfgrib` + `eccodes` / `eccodeslib` wheels.
 3. Builds and caches a static South America river-pixel → H3 lookup table (`data/thresholds/sa_glofas_v5_river_h3_lookup_r4_5.npz`), then streams **one lead day at a time** to write sparse H3 JSON snapshots in `data/processed/`.
 
-### 3. Run the FastAPI Backend & UI
+### 3. Run the Local Dev Server & UI
 
 ```bash
-uv sync --group dev
-uv run uvicorn backend.app.main:app --reload --port 8000
+python3 -m backend.app.dev_server --port 8000
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. (Or run `wrangler dev` for local Cloudflare Workers emulation.)
 
 ### 4. Run Automated Tests
 
@@ -78,8 +77,8 @@ uv run pytest
    ```bash
    uv run --project pipeline python pipeline/upload_r2.py
    ```
-3. Deploy the Python FastAPI Worker + `./public` static frontend:
+3. Deploy the pure-stdlib Python Worker + `./public` static frontend:
    ```bash
-   uv run --group workers pywrangler deploy
+   wrangler deploy
    ```
 4. Configure GitHub Actions secrets (`EWDS_API_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`) to automate daily ingestion via `.github/workflows/ingest-glofas.yml` (which also caches `data/thresholds/` across runs).
