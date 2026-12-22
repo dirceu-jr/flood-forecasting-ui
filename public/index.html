@@ -14,56 +14,62 @@
     } catch (_) {}
   </script>
   <title>Flood Forecasting South America — GloFAS v5.0</title>
-  <meta name="description" content="Interactive South America flood risk forecast map using Copernicus CEMS GloFAS v5.0 operational data with sparse H3 hex tiles, heatmap, and OGC WMS-T overlays.">
+  <meta name="description" content="Interactive South America flood risk forecast map using Copernicus CEMS GloFAS v5.0 operational data with sparse H3 hex tiles, flood zones, and OGC WMS-T overlays.">
 
   <!-- Leaflet 1.9.4 & h3-js 4.5.0 via Cloudflare cdnjs -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/h3-js/4.5.0/h3-js.es.min.js" integrity="sha512-vnINyxe/Ykdr0gQ5QkAE/k/qn60v0W0xhrRcHlYu/oZ+TsetboEf0XIlS1E7NNSPkcwOADT9t//9CkjvqrnTzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="modulepreload" href="/js/i18n.js">
   <link rel="stylesheet" href="/css/styles.css">
 
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
-  <header class="topbar" aria-label="Application header">
+  <header class="topbar" data-i18n-aria="aria.header" aria-label="Application header">
     <div class="topbar-brand">
       <svg class="brand-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path fill="currentColor" d="M12 2.5C12 2.5 5 10.2 5 14.8A7 7 0 0 0 19 14.8C19 10.2 12 2.5 12 2.5Zm0 16.8a4.5 4.5 0 0 1-4.5-4.5c0-1.1.4-2.5 1.2-4 1.1 1.6 2.9 2.6 4.8 2.6 1.1 0 2.1-.3 2.9-.8.1.7.1 1.5.1 2.2a4.5 4.5 0 0 1-4.5 4.5Z"/>
       </svg>
-      <h1>Flood Forecasting · South America</h1>
+      <h1 data-i18n="app.title">Flood Forecasting · South America</h1>
     </div>
 
     <div class="topbar-status">
       <div class="status-pill" id="run-badge" aria-live="polite">
         <span class="status-dot" aria-hidden="true"></span>
-        <span id="run-date-text">Loading GloFAS v5.0…</span>
+        <span id="run-date-text" data-i18n="status.loading">Loading GloFAS v5.0…</span>
       </div>
+      <select id="lang-select" class="lang-select" data-i18n-aria="aria.language" aria-label="Language">
+        <option value="en">EN</option>
+        <option value="pt">PT</option>
+        <option value="es">ES</option>
+      </select>
       <button type="button" class="header-btn" id="info-open" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
           <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm-1-9h2v6h-2v-6Zm0-4h2v2h-2V7Z"/>
         </svg>
-        <span>Info</span>
+        <span data-i18n="header.info">Info</span>
       </button>
-      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle color scheme">
+      <button type="button" class="icon-btn" id="theme-toggle" data-i18n-aria="aria.themeToggle" aria-label="Toggle color scheme">
         <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 16a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1ZM4.2 5.6a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4L4.2 7a1 1 0 0 1 0-1.4Zm12.8 12.8a1 1 0 0 1 1.4 0l1.4 1.4a1 1 0 0 1-1.4 1.4L17 19.8a1 1 0 0 1 0-1.4ZM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1Zm16 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1ZM5.6 19.8a1 1 0 0 1 0-1.4L7 17a1 1 0 1 1 1.4 1.4L7 19.8a1 1 0 0 1-1.4 0ZM17 7a1 1 0 0 1 0-1.4l1.4-1.4a1 1 0 1 1 1.4 1.4L18.4 7A1 1 0 0 1 17 7Z"/>
         </svg>
         <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
         </svg>
-        <span class="sr-only" id="theme-toggle-label">Switch color theme</span>
+        <span class="sr-only" id="theme-toggle-label" data-i18n="aria.themeToggle">Switch color theme</span>
       </button>
     </div>
   </header>
 
   <main class="workspace">
-    <div id="map" class="map-canvas" role="application" aria-label="Interactive South America flood risk forecast map"></div>
+    <div id="map" class="map-canvas" role="application" data-i18n-aria="aria.map" aria-label="Interactive South America flood risk forecast map"></div>
 
     <!-- Floating Controls Card (Top-Left) -->
-    <aside class="panel controls-panel" aria-label="Map layers and forecast filters">
+    <aside class="panel controls-panel" data-i18n-aria="aria.controls" aria-label="Map layers and forecast filters">
       <div class="panel-header">
-        <h2>Layers &amp; Filters</h2>
+        <h2 data-i18n="controls.title">Layers &amp; Filters</h2>
         <button type="button" class="collapse-btn" id="toggle-controls" aria-expanded="true" aria-controls="controls-body" aria-label="Collapse controls">
           <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
             <path d="M3 7h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -74,47 +80,47 @@
 
       <div id="controls-body" class="controls-body">
         <fieldset class="control-group">
-          <legend>Risk Layers (Forecasted Flood Zones)</legend>
+          <legend data-i18n="controls.riskLayers">Risk Layers (Forecasted Flood Zones)</legend>
           <div class="toggle-grid">
             <label class="toggle-chip">
               <input type="checkbox" id="layer-h3" checked>
-              <span>H3 Hex Tiles</span>
+              <span data-i18n="controls.h3Tiles">H3 Hex Tiles</span>
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="layer-heat">
-              <span>Flood Zones</span>
+              <span data-i18n="controls.floodZones">Flood Zones</span>
             </label>
             <label class="toggle-chip toggle-chip--full">
               <input type="checkbox" id="layer-wms">
-              <span>GloFAS OGC WMS Overlay</span>
+              <span data-i18n="controls.wmsOverlay">GloFAS OGC WMS Overlay</span>
             </label>
           </div>
           <div class="sub-control" id="wms-layer-row" hidden>
-            <label for="wms-layer-select">WMS Layer</label>
+            <label for="wms-layer-select" data-i18n="controls.wmsLayer">WMS Layer</label>
             <select id="wms-layer-select"></select>
           </div>
         </fieldset>
 
         <fieldset class="control-group">
-          <legend>Return Period Threshold</legend>
-          <div class="segmented" role="radiogroup" aria-label="Return period threshold">
-            <label><input type="radio" name="return-period" value="composite" checked><span>All</span></label>
-            <label><input type="radio" name="return-period" value="2y"><span>2-yr</span></label>
-            <label><input type="radio" name="return-period" value="5y"><span>5-yr</span></label>
-            <label><input type="radio" name="return-period" value="20y"><span>20-yr</span></label>
+          <legend data-i18n="controls.returnPeriod">Return Period Threshold</legend>
+          <div class="segmented" role="radiogroup" data-i18n-aria="controls.returnPeriod" aria-label="Return period threshold">
+            <label><input type="radio" name="return-period" value="composite" checked><span data-i18n="rp.all">All</span></label>
+            <label><input type="radio" name="return-period" value="2y"><span data-i18n="rp.2y">2-yr</span></label>
+            <label><input type="radio" name="return-period" value="5y"><span data-i18n="rp.5y">5-yr</span></label>
+            <label><input type="radio" name="return-period" value="20y"><span data-i18n="rp.20y">20-yr</span></label>
           </div>
         </fieldset>
 
         <div class="control-group">
           <div class="label-row">
-            <label for="min-prob-slider">Min. Probability / Score</label>
+            <label for="min-prob-slider" data-i18n="controls.minProb">Min. Probability / Score</label>
             <output id="min-prob-value" for="min-prob-slider">10%</output>
           </div>
           <input type="range" id="min-prob-slider" min="5" max="80" step="5" value="10" aria-valuetext="10 percent">
         </div>
 
         <div class="control-group">
-          <label for="h3-res-select">Detail / H3 Resolution</label>
+          <label for="h3-res-select" data-i18n="controls.resolution">Detail / H3 Resolution</label>
           <select id="h3-res-select">
             <option value="auto" selected>Auto (Zoom)</option>
             <option value="4">Res 4 (~22 km)</option>
@@ -123,96 +129,96 @@
         </div>
 
         <div class="control-group">
-          <label for="basemap-select">Basemap</label>
+          <label for="basemap-select" data-i18n="controls.basemap">Basemap</label>
           <select id="basemap-select">
-            <option value="voyager" selected>CARTO Voyager / Dark Matter (Auto)</option>
-            <option value="osm">OpenStreetMap (Full Detail)</option>
-            <option value="topo">Esri Terrain &amp; Topo</option>
-            <option value="satellite">Esri Satellite + Labels</option>
-            <option value="carto_auto">CARTO Minimal (Auto Theme)</option>
+            <option value="voyager" selected data-i18n="basemap.voyager">CARTO Voyager / Dark Matter (Auto)</option>
+            <option value="osm" data-i18n="basemap.osm">OpenStreetMap (Full Detail)</option>
+            <option value="topo" data-i18n="basemap.topo">Esri Terrain &amp; Topo</option>
+            <option value="satellite" data-i18n="basemap.satellite">Esri Satellite + Labels</option>
+            <option value="carto_auto" data-i18n="basemap.cartoAuto">CARTO Minimal (Auto Theme)</option>
           </select>
         </div>
       </div>
     </aside>
 
     <!-- Cell Detail Drawer (Right Slide-Over) -->
-    <aside class="panel cell-drawer" id="cell-drawer" role="region" aria-label="Selected H3 flood cell details" hidden>
+    <aside class="panel cell-drawer" id="cell-drawer" role="region" data-i18n-aria="aria.drawer" aria-label="Selected H3 flood cell details" hidden>
       <div class="panel-header">
         <div>
           <span class="severity-badge" id="drawer-severity">Moderate</span>
           <h2 id="drawer-basin">River Basin</h2>
         </div>
-        <button type="button" class="icon-btn" id="drawer-close" aria-label="Close cell details">✕</button>
+        <button type="button" class="icon-btn" id="drawer-close" data-i18n-aria="aria.closeDrawer" aria-label="Close cell details">✕</button>
       </div>
 
       <div class="drawer-content">
         <dl class="meta-grid">
           <div>
-            <dt>H3 Index</dt>
+            <dt data-i18n="drawer.h3Index">H3 Index</dt>
             <dd><code id="drawer-h3">—</code></dd>
           </div>
           <div>
-            <dt>Coordinates</dt>
+            <dt data-i18n="drawer.coordinates">Coordinates</dt>
             <dd id="drawer-coords">—</dd>
           </div>
           <div>
-            <dt>Median Flow</dt>
+            <dt data-i18n="drawer.medianFlow">Median Flow</dt>
             <dd id="drawer-discharge">—</dd>
           </div>
           <div>
-            <dt>Peak Member</dt>
+            <dt data-i18n="drawer.peakMember">Peak Member</dt>
             <dd id="drawer-discharge-max">—</dd>
           </div>
         </dl>
 
-        <section class="prob-section" aria-label="Return period exceedance probabilities">
-          <h3>Exceedance Probability (Selected Day)</h3>
+        <section class="prob-section" data-i18n-aria="drawer.exceedanceTitle" aria-label="Return period exceedance probabilities">
+          <h3 data-i18n="drawer.exceedanceTitle">Exceedance Probability (Selected Day)</h3>
           <div class="prob-bars">
             <div class="prob-row">
-              <span class="prob-label">2-Year <small id="th-2y"></small></span>
+              <span class="prob-label"><span data-i18n="drawer.rp2">2-Year</span> <small id="th-2y"></small></span>
               <div class="prob-track"><div class="prob-fill prob-fill--2y" id="bar-p2"></div></div>
               <strong id="val-p2">0%</strong>
             </div>
             <div class="prob-row">
-              <span class="prob-label">5-Year <small id="th-5y"></small></span>
+              <span class="prob-label"><span data-i18n="drawer.rp5">5-Year</span> <small id="th-5y"></small></span>
               <div class="prob-track"><div class="prob-fill prob-fill--5y" id="bar-p5"></div></div>
               <strong id="val-p5">0%</strong>
             </div>
             <div class="prob-row">
-              <span class="prob-label">20-Year <small id="th-20y"></small></span>
+              <span class="prob-label"><span data-i18n="drawer.rp20">20-Year</span> <small id="th-20y"></small></span>
               <div class="prob-track"><div class="prob-fill prob-fill--20y" id="bar-p20"></div></div>
               <strong id="val-p20">0%</strong>
             </div>
           </div>
         </section>
 
-        <section class="chart-section" aria-label="Multi-day forecast probability trajectory">
+        <section class="chart-section" data-i18n-aria="aria.chartSection" aria-label="Multi-day forecast probability trajectory">
           <div class="label-row">
-            <h3>Forecast Trajectory (Days 1–<span id="chart-max-day">15</span>)</h3>
+            <h3 id="drawer-chart-title">Forecast Trajectory (Days 1–15)</h3>
             <span class="chart-legend-mini">
-              <i class="dot dot--2y"></i>2y
-              <i class="dot dot--5y"></i>5y
-              <i class="dot dot--20y"></i>20y
+              <i class="dot dot--2y"></i><span data-i18n="chart.2y">2y</span>
+              <i class="dot dot--5y"></i><span data-i18n="chart.5y">5y</span>
+              <i class="dot dot--20y"></i><span data-i18n="chart.20y">20y</span>
             </span>
           </div>
-          <div id="cell-chart" class="cell-chart" role="img" aria-label="Line chart of exceedance probability across forecast days"></div>
+          <div id="cell-chart" class="cell-chart" role="img" data-i18n-aria="aria.chartImg" aria-label="Line chart of exceedance probability across forecast days"></div>
         </section>
       </div>
     </aside>
 
     <!-- Bottom Dock: Legend + Forecast Timeline aligned along bottom -->
     <div class="bottom-dock">
-      <section class="panel legend-panel" aria-label="Flood risk severity legend">
-        <h3>Flood Risk Severity</h3>
+      <section class="panel legend-panel" data-i18n-aria="legend.title" aria-label="Flood risk severity legend">
+        <h3 data-i18n="legend.title">Flood Risk Severity</h3>
         <ul class="legend-list">
-          <li><span class="swatch swatch--severe"></span><span><strong>Severe</strong><span class="legend-detail"> · 20-yr threshold</span></span></li>
-          <li><span class="swatch swatch--high"></span><span><strong>High</strong><span class="legend-detail"> · 5-yr threshold</span></span></li>
-          <li><span class="swatch swatch--moderate"></span><span><strong>Moderate</strong><span class="legend-detail"> · 2-yr threshold</span></span></li>
-          <li><span class="swatch swatch--advisory"></span><span><strong>Advisory</strong><span class="legend-detail"> · Low exceedance</span></span></li>
+          <li><span class="swatch swatch--severe"></span><span><strong data-i18n="severity.severe">Severe</strong><span class="legend-detail" data-i18n="legend.severeDetail"> · 20-yr threshold</span></span></li>
+          <li><span class="swatch swatch--high"></span><span><strong data-i18n="severity.high">High</strong><span class="legend-detail" data-i18n="legend.highDetail"> · 5-yr threshold</span></span></li>
+          <li><span class="swatch swatch--moderate"></span><span><strong data-i18n="severity.moderate">Moderate</strong><span class="legend-detail" data-i18n="legend.moderateDetail"> · 2-yr threshold</span></span></li>
+          <li><span class="swatch swatch--advisory"></span><span><strong data-i18n="severity.advisory">Advisory</strong><span class="legend-detail" data-i18n="legend.advisoryDetail"> · Low exceedance</span></span></li>
         </ul>
       </section>
 
-      <section class="panel timeline-bar" aria-label="Forecast horizon timeline">
+      <section class="panel timeline-bar" data-i18n-aria="aria.timeline" aria-label="Forecast horizon timeline">
         <div class="timeline-top">
           <div class="timeline-playback">
             <button type="button" class="play-btn" id="play-toggle" aria-label="Play forecast animation" aria-pressed="false">
@@ -224,17 +230,17 @@
             </div>
           </div>
 
-          <div class="horizon-presets" role="group" aria-label="Operational forecast window presets">
-            <button type="button" class="preset-btn is-active" data-mode="day" data-value="1">Next 24h</button>
-            <button type="button" class="preset-btn" data-mode="window" data-value="1-3d">Days 1–3</button>
-            <button type="button" class="preset-btn" data-mode="window" data-value="4-10d">Days 4–10</button>
-            <button type="button" class="preset-btn" data-mode="window" data-value="11-15d">Days 11–15</button>
+          <div class="horizon-presets" role="group" data-i18n-aria="aria.presets" aria-label="Operational forecast window presets">
+            <button type="button" class="preset-btn is-active" data-mode="day" data-value="1" data-i18n="preset.24h">Next 24h</button>
+            <button type="button" class="preset-btn" data-mode="window" data-value="1-3d" data-i18n="preset.1_3d">Days 1–3</button>
+            <button type="button" class="preset-btn" data-mode="window" data-value="4-10d" data-i18n="preset.4_10d">Days 4–10</button>
+            <button type="button" class="preset-btn" data-mode="window" data-value="11-15d" data-i18n="preset.11_15d">Days 11–15</button>
           </div>
         </div>
 
         <div class="timeline-slider-row">
-          <label class="sr-only" for="day-slider">Forecast Lead Day</label>
-          <span class="slider-bound">Day 1</span>
+          <label class="sr-only" for="day-slider" data-i18n="aria.daySlider">Forecast Lead Day</label>
+          <span class="slider-bound" id="min-day-label">Day 1</span>
           <input type="range" id="day-slider" min="1" max="15" step="1" value="1" aria-valuetext="Day 1 (Next 24 hours)">
           <span class="slider-bound" id="max-day-label">Day 15</span>
         </div>
@@ -248,27 +254,27 @@
   <!-- About / Info Modal Dialog -->
   <dialog id="info-dialog" class="info-dialog" closedby="any" aria-labelledby="info-dialog-title">
     <div class="info-dialog-header">
-      <h1 id="info-dialog-title">About Flood Forecasting · South America</h1>
+      <h1 id="info-dialog-title" data-i18n="info.title">About Flood Forecasting · South America</h1>
       <form method="dialog">
-        <button type="submit" class="icon-btn" aria-label="Close info dialog" autofocus>✕</button>
+        <button type="submit" class="icon-btn" data-i18n-aria="aria.closeInfo" aria-label="Close info dialog" autofocus>✕</button>
       </form>
     </div>
 
     <div class="info-dialog-body">
-      <p class="info-disclaimer" role="note">
+      <p class="info-disclaimer" role="note" data-i18n="info.disclaimer">
         For informational and situational awareness only. Always consult official national meteorological and civil protection authorities for emergency warnings.
       </p>
 
       <section class="info-section">
-        <h2>Data Source</h2>
-        <p>
+        <h2 data-i18n="info.dataSourceTitle">Data Source</h2>
+        <p data-i18n-html="info.dataSourceP1">
           Forecasts come from the
           <a href="https://global-flood.emergency.copernicus.eu/" target="_blank" rel="noopener noreferrer">Copernicus Emergency Management Service (CEMS) GloFAS v5.0</a>
           operational hydrological model, driven by the 51-member <strong>ECMWF IFS</strong> meteorological ensemble
           and distributed through the
           <a href="https://ewds.climate.copernicus.eu/datasets/cems-glofas-forecast" target="_blank" rel="noopener noreferrer">Early Warning Data Store (EWDS)</a>.
         </p>
-        <p>
+        <p data-i18n-html="info.dataSourceP2">
           River flood severity is benchmarked against official GloFAS v5.0 <strong>2-year</strong>,
           <strong>5-year</strong>, and <strong>20-year</strong> return-period discharge thresholds
           (1980–2025 climatology) and upstream drainage area maps. Optional raster overlays stream directly from
@@ -277,17 +283,17 @@
       </section>
 
       <section class="info-section">
-        <h2>How Data Is Processed</h2>
+        <h2 data-i18n="info.processingTitle">How Data Is Processed</h2>
         <ol class="info-steps">
-          <li>
+          <li data-i18n-html="info.step1">
             <strong>Daily GRIB2 ingestion:</strong> The 00:00 UTC 51-member South America forecast
             (<code>0.05°</code> ≈ 5 km grid, Days 1–15) is downloaded as zipped GRIB2 and streamed one lead day at a time.
           </li>
-          <li>
+          <li data-i18n-html="info.step2">
             <strong>River masking &amp; exceedance:</strong> Only valid river pixels with upstream drainage area
             &ge; 250 km² are evaluated, calculating the percentage of ensemble members exceeding the 2-, 5-, and 20-year thresholds.
           </li>
-          <li>
+          <li data-i18n-html="info.step3">
             <strong>Sparse H3 aggregation:</strong> Active flood-risk pixels (&ge; 5% exceedance of the 2-year threshold)
             are aggregated into <strong>H3 Resolution 4 (~22 km)</strong> and <strong>Resolution 5 (~8.5 km)</strong> hexagons,
             preserving the peak river-channel risk per cell for fast edge delivery via FastAPI.
@@ -296,8 +302,8 @@
       </section>
 
       <section class="info-section">
-        <h2>Source Code</h2>
-        <p>
+        <h2 data-i18n="info.sourceCodeTitle">Source Code</h2>
+        <p data-i18n="info.sourceCodeP">
           This dashboard and its ingestion pipeline are open-source on GitHub (public release coming soon):
         </p>
         <a class="github-link" href="https://github.com/dirceu-jr/flood-forecasting-ui" target="_blank" rel="noopener noreferrer">

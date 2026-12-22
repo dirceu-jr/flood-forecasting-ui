@@ -259,6 +259,18 @@
     color: var(--accent);
   }
 
+  .lang-select {
+    inline-size: auto;
+    block-size: 34px;
+    box-sizing: border-box;
+    padding-block: 0;
+    padding-inline: 0.55rem 1.65rem;
+    background-position: right 0.45rem center;
+    background-size: 12px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
   /* Theme toggle icon visibility */
   .icon-btn {
     display: inline-grid;
@@ -1124,6 +1136,26 @@
   }
 
   @media (max-width: 760px) {
+    .topbar {
+      gap: 0.5rem;
+      padding-inline: 0.65rem;
+    }
+    .topbar h1 {
+      font-size: 0.9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .topbar-status {
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+    .header-btn {
+      padding-inline: 0.5rem;
+    }
+    .header-btn span {
+      display: none;
+    }
     .bottom-dock {
       grid-template-columns: 1fr;
       gap: 0.5rem;
